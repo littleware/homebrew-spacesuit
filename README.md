@@ -73,8 +73,10 @@ Completions and license notices are installed with the CLI.
 Both workflows run only when manually dispatched. Branch pushes and merges do
 not start paid Mac runners. Use `preflight` mode to check private source access
 on Linux first. Source builds also require that check before starting the Mac
-jobs. Superseded runs on the same branch/mode are cancelled. Source jobs have a
-25-minute limit each; published-bottle jobs have a seven-minute limit each.
+jobs. Superseded runs on the same branch/mode are cancelled. Source jobs have
+eight-minute (Apple Silicon) and 16-minute (Intel) limits; published-bottle jobs
+have a seven-minute limit each. Architecture-independent tap syntax is checked
+once; both architectures build, audit and test their actual packages.
 Timeouts remain failures and never qualify a release.
 
 The packaging builds use upstream Homebrew/core snapshot
