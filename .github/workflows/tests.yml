@@ -39,13 +39,18 @@ jobs:
           git ls-remote --exit-code https://github.com/littleware/spacesuit.git HEAD > /dev/null
 
   test-bot:
+    name: test-bot (${{ matrix.os }})
     needs: source-access
     if: ${{ !cancelled() && (inputs.mode == 'published' || (inputs.mode == 'source' && needs.source-access.result == 'success')) }}
-    timeout-minutes: ${{ inputs.mode == 'published' && 7 || 25 }}
+    timeout-minutes: ${{ inputs.mode == 'published' && 7 || matrix.build_minutes }}
     strategy:
       fail-fast: true
       matrix:
-        os: [macos-15, macos-15-intel]
+        include:
+          - os: macos-15
+            build_minutes: 8
+          - os: macos-15-intel
+            build_minutes: 16
     runs-on: ${{ matrix.os }}
     permissions:
       actions: read
@@ -72,7 +77,7 @@ jobs:
       - run: brew test-bot --only-setup
         if: inputs.mode == 'source'
       - run: brew test-bot --only-tap-syntax
-        if: inputs.mode == 'source'
+        if: inputs.mode == 'source' && matrix.os == 'macos-15'
 
       - name: Authenticate private bottle downloads
         id: registry-auth
@@ -115,7 +120,7 @@ jobs:
           brew bottle --json --root-url=https://ghcr.io/v2/littleware/homebrew-spacesuit spacesuit
           brew bottle --merge --write --no-commit ./*.bottle.json
           brew uninstall --force spacesuit
-          brew install --force-bottle ./*.bottle.tar.gz
+          HOMEBREW_DEVELOPER=1 brew install --force-bottle ./*.bottle.tar.gz
           brew test spacesuit
           prefix=$(brew --prefix spacesuit)
           brew uninstall spacesuit
