@@ -57,7 +57,8 @@ Completions and license notices are installed with the CLI.
    version. The current private test version sorts below the first stable release.
    When source releases become public, use the stable release archive URL and
    SHA-256 instead of the private Git source. Preserve source build support.
-2. Let **brew test-bot** pass on Apple Silicon and Intel. Each job builds from
+2. Manually run **brew test-bot** on the reviewed formula branch with mode
+   `source` and let both native checks pass. Each job builds from
    source, runs audits and the formula test, builds a bottle, then reinstalls and
    tests that bottle. Online audits are deferred while the source is private.
 3. Review the PR, then manually run **Publish bottles** on `main`, supplying its
@@ -68,6 +69,20 @@ Completions and license notices are installed with the CLI.
    commit, tests reinstall/removal, and
    only then squash-merges that PR. Failed tests or a changed source head prevent
    completion. A failed publication leaves its PR open for inspection.
+
+Both workflows run only when manually dispatched. Branch pushes and merges do
+not start paid Mac runners. Use `preflight` mode to check private source access
+on Linux first. Source builds also require that check before starting the Mac
+jobs. Superseded runs on the same branch/mode are cancelled. Source jobs have a
+25-minute limit each; published-bottle jobs have a seven-minute limit each.
+Timeouts remain failures and never qualify a release.
+
+The packaging builds use upstream Homebrew/core snapshot
+`f12daddaa72b27c7c2e239093de71304d9805666`, which provides Rust 1.98.0 bottles
+for both architectures. Rust 1.98.1 currently lacks an Intel bottle. CI requires
+bottled build dependencies and never spends runner time compiling Rust itself.
+Review this snapshot when updating build dependencies; it does not change the
+formula's standard dependency declarations or Spacesuit's runtime dependencies.
 
 No release is published merely by pushing a branch. Repository rules still apply
 to the publication PR. The workflows never bypass them or push directly to main.

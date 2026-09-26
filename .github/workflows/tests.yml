@@ -1,24 +1,47 @@
 name: brew test-bot
+run-name: Homebrew ${{ inputs.mode }}
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
     inputs:
-      published_bottle:
-        description: Verify the published bottles on this formula commit
-        type: boolean
-        default: false
+      mode:
+        description: Check source access, build bottles, or verify published bottles
+        type: choice
+        options: [source, published, preflight]
+        default: source
 
 permissions: {}
+
+concurrency:
+  group: homebrew-${{ github.ref }}-${{ inputs.mode }}
+  cancel-in-progress: true
 
 defaults:
   run:
     shell: bash -euo pipefail {0}
 
 jobs:
+  source-access:
+    if: inputs.mode != 'published'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check private source access before starting Mac runners
+        env:
+          SPACESUIT_SOURCE_TOKEN: ${{ secrets.SPACESUIT_SOURCE_TOKEN }}
+        run: |
+          test -n "$SPACESUIT_SOURCE_TOKEN" || { echo 'SPACESUIT_SOURCE_TOKEN is required while the source is private.' >&2; exit 1; }
+          source_authorization=$(printf 'x-access-token:%s' "$SPACESUIT_SOURCE_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$source_authorization"
+          git config --global http.https://github.com/littleware/spacesuit.git.extraheader ''
+          git config --global --add http.https://github.com/littleware/spacesuit.git.extraheader "Authorization: basic $source_authorization"
+          trap 'git config --global --unset-all http.https://github.com/littleware/spacesuit.git.extraheader' EXIT
+          git ls-remote --exit-code https://github.com/littleware/spacesuit.git HEAD > /dev/null
+
   test-bot:
+    needs: source-access
+    if: always() && (inputs.mode == 'published' || (inputs.mode == 'source' && needs.source-access.result == 'success'))
+    timeout-minutes: ${{ inputs.mode == 'published' && 7 || 25 }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,12 +68,15 @@ jobs:
           restore-keys: ${{ matrix.os }}-rubygems-
 
       - run: brew test-bot --only-cleanup-before
+        if: inputs.mode == 'source'
       - run: brew test-bot --only-setup
+        if: inputs.mode == 'source'
       - run: brew test-bot --only-tap-syntax
+        if: inputs.mode == 'source'
 
       - name: Authenticate private bottle downloads
         id: registry-auth
-        if: github.event_name != 'push' && hashFiles('Formula/*.rb') != ''
+        if: hashFiles('Formula/*.rb') != ''
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -59,7 +85,7 @@ jobs:
           echo "token=$registry_token" >> "$GITHUB_OUTPUT"
 
       - name: Build, bottle and test the formula
-        if: github.event_name != 'push' && !inputs.published_bottle && hashFiles('Formula/*.rb') != ''
+        if: inputs.mode == 'source'
         env:
           SPACESUIT_SOURCE_TOKEN: ${{ secrets.SPACESUIT_SOURCE_TOKEN }}
           HOMEBREW_DOCKER_REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
@@ -72,11 +98,32 @@ jobs:
           git config --global --add http.https://github.com/littleware/spacesuit.git.extraheader "Authorization: basic $source_authorization"
           trap 'git config --global --unset-all http.https://github.com/littleware/spacesuit.git.extraheader' EXIT
           git ls-remote --exit-code https://github.com/littleware/spacesuit.git HEAD > /dev/null
-          brew test-bot --only-formulae --skip-online-checks --testing-formulae=spacesuit \
-            --root-url=https://ghcr.io/v2/littleware/homebrew-spacesuit
+          # Fixed upstream dependency set approved for both native builds.
+          # Newer Rust lacks an Intel bottle; never compile the compiler in CI.
+          export HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_AUTO_UPDATE=1
+          core="$(brew --repository)/Library/Taps/homebrew/homebrew-core"
+          if [[ ! -d "$core/.git" ]]; then
+            git init "$core"
+            git -C "$core" remote add origin https://github.com/Homebrew/homebrew-core.git
+          fi
+          git -C "$core" fetch --depth=1 origin f12daddaa72b27c7c2e239093de71304d9805666
+          git -C "$core" checkout --detach FETCH_HEAD
+          brew install --only-dependencies --force-bottle ./Formula/spacesuit.rb
+          brew install --build-bottle ./Formula/spacesuit.rb
+          brew audit --strict spacesuit
+          brew test spacesuit
+          brew bottle --json --root-url=https://ghcr.io/v2/littleware/homebrew-spacesuit spacesuit
+          brew bottle --merge --write --no-commit ./*.bottle.json
+          brew uninstall --force spacesuit
+          brew install --force-bottle ./*.bottle.tar.gz
+          brew test spacesuit
+          prefix=$(brew --prefix spacesuit)
+          brew uninstall spacesuit
+          test ! -e "$prefix"
+          test ! -e "$(brew --prefix)/bin/spacesuit"
 
       - name: Download, pour, test and remove the published bottle
-        if: inputs.published_bottle
+        if: inputs.mode == 'published'
         env:
           HOMEBREW_DOCKER_REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
           HOMEBREW_CACHE: ${{ runner.temp }}/published-bottles
@@ -94,9 +141,10 @@ jobs:
           test ! -e "$(brew --prefix)/bin/spacesuit"
 
       - name: Upload bottles
-        if: always() && github.event_name != 'push' && !inputs.published_bottle
+        if: success() && inputs.mode == 'source'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: bottles_${{ matrix.os }}
           path: '*.bottle.*'
-          retention-days: 14
+          retention-days: 3
+          if-no-files-found: error
