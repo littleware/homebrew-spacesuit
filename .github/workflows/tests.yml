@@ -1,0 +1,90 @@
+name: brew test-bot
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      published_bottle:
+        description: Verify the published bottles on this formula commit
+        type: boolean
+        default: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  test-bot:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      packages: read
+      pull-requests: read
+    steps:
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@848c272c7bfe984a197bd4d16383f4c106ec61e6 # 2026.09.21.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache Homebrew Bundler RubyGems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.set-up-homebrew.outputs.gems-path }}
+          key: ${{ matrix.os }}-rubygems-${{ steps.set-up-homebrew.outputs.gems-hash }}
+          restore-keys: ${{ matrix.os }}-rubygems-
+
+      - run: brew test-bot --only-cleanup-before
+      - run: brew test-bot --only-setup
+      - run: brew test-bot --only-tap-syntax
+
+      - name: Build, bottle and test the formula
+        if: github.event_name != 'push' && !inputs.published_bottle && hashFiles('Formula/*.rb') != ''
+        env:
+          SPACESUIT_SOURCE_TOKEN: ${{ secrets.SPACESUIT_SOURCE_TOKEN }}
+          HOMEBREW_GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_GITHUB_PACKAGES_USER: ${{ github.repository_owner }}
+        run: |
+          test -n "$SPACESUIT_SOURCE_TOKEN" || { echo 'SPACESUIT_SOURCE_TOKEN is required while the source is private.' >&2; exit 1; }
+          # Expand the secret only when Git invokes the helper, never into gitconfig.
+          # shellcheck disable=SC2016
+          git config --global credential.https://github.com/littleware/spacesuit.git.helper '!f() { printf "username=x-access-token\npassword=%s\n" "$SPACESUIT_SOURCE_TOKEN"; }; f'
+          brew test-bot --only-formulae --skip-online-checks --testing-formulae=spacesuit \
+            --root-url=https://ghcr.io/v2/littleware/homebrew-spacesuit
+
+      - name: Download, pour, test and remove the published bottle
+        if: inputs.published_bottle
+        env:
+          HOMEBREW_GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_GITHUB_PACKAGES_USER: ${{ github.repository_owner }}
+          HOMEBREW_CACHE: ${{ runner.temp }}/published-bottles
+          HOMEBREW_NO_AUTO_UPDATE: 1
+        run: |
+          formula=littleware/spacesuit/spacesuit
+          brew install --force-bottle "$formula"
+          brew info --json=v2 "$formula" | jq -e '.formulae[0].installed[0].poured_from_bottle == true'
+          brew test "$formula"
+          brew reinstall --force-bottle "$formula"
+          brew test "$formula"
+          prefix=$(brew --prefix "$formula")
+          brew uninstall "$formula"
+          test ! -e "$prefix"
+          test ! -e "$(brew --prefix)/bin/spacesuit"
+
+      - name: Upload bottles
+        if: always() && github.event_name != 'push' && !inputs.published_bottle
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: bottles_${{ matrix.os }}
+          path: '*.bottle.*'
+          retention-days: 14
