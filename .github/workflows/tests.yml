@@ -40,10 +40,10 @@ jobs:
 
   test-bot:
     needs: source-access
-    if: always() && (inputs.mode == 'published' || (inputs.mode == 'source' && needs.source-access.result == 'success'))
+    if: ${{ !cancelled() && (inputs.mode == 'published' || (inputs.mode == 'source' && needs.source-access.result == 'success')) }}
     timeout-minutes: ${{ inputs.mode == 'published' && 7 || 25 }}
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
