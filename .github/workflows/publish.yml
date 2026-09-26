@@ -1,4 +1,5 @@
 name: Publish bottles
+run-name: 'Publish bottles #${{ inputs.pull_request }} @ ${{ inputs.head_sha }}'
 
 on:
   workflow_dispatch:
