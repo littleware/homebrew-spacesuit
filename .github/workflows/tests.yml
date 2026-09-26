@@ -68,7 +68,8 @@ jobs:
           # Override setup-homebrew's general GitHub header only for the source repository.
           source_authorization=$(printf 'x-access-token:%s' "$SPACESUIT_SOURCE_TOKEN" | base64 | tr -d '\n')
           echo "::add-mask::$source_authorization"
-          git config --global http.https://github.com/littleware/spacesuit.git.extraheader "Authorization: basic $source_authorization"
+          git config --global http.https://github.com/littleware/spacesuit.git.extraheader ''
+          git config --global --add http.https://github.com/littleware/spacesuit.git.extraheader "Authorization: basic $source_authorization"
           trap 'git config --global --unset-all http.https://github.com/littleware/spacesuit.git.extraheader' EXIT
           git ls-remote --exit-code https://github.com/littleware/spacesuit.git HEAD > /dev/null
           brew test-bot --only-formulae --skip-online-checks --testing-formulae=spacesuit \
