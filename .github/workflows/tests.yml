@@ -65,16 +65,11 @@ jobs:
           HOMEBREW_DOCKER_REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
         run: |
           test -n "$SPACESUIT_SOURCE_TOKEN" || { echo 'SPACESUIT_SOURCE_TOKEN is required while the source is private.' >&2; exit 1; }
-          # Homebrew clears the fetch environment; use Git's standard credential store.
-          umask 077
-          credential_file="$HOME/.config/gh/spacesuit-source-credentials"
-          mkdir -p "$(dirname "$credential_file")"
-          test ! -e "$credential_file"
-          trap 'rm -f "$credential_file"' EXIT
-          printf 'protocol=https\nhost=github.com\npath=littleware/spacesuit.git\nusername=x-access-token\npassword=%s\n\n' "$SPACESUIT_SOURCE_TOKEN" |
-            git -c credential.helper= -c credential.useHttpPath=true -c "credential.helper=store --file=$credential_file" credential approve
-          git config --global credential.https://github.com/littleware/spacesuit.git.helper "store --file=$credential_file"
-          git config --global credential.https://github.com/littleware/spacesuit.git.useHttpPath true
+          # Override setup-homebrew's general GitHub header only for the source repository.
+          source_authorization=$(printf 'x-access-token:%s' "$SPACESUIT_SOURCE_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$source_authorization"
+          git config --global http.https://github.com/littleware/spacesuit.git.extraheader "Authorization: basic $source_authorization"
+          trap 'git config --global --unset-all http.https://github.com/littleware/spacesuit.git.extraheader' EXIT
           git ls-remote --exit-code https://github.com/littleware/spacesuit.git HEAD > /dev/null
           brew test-bot --only-formulae --skip-online-checks --testing-formulae=spacesuit \
             --root-url=https://ghcr.io/v2/littleware/homebrew-spacesuit
