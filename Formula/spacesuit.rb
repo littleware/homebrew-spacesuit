@@ -4,7 +4,7 @@ class Spacesuit < Formula
   desc "Isolated development environments for coding agents"
   homepage "https://github.com/littleware/spacesuit"
   url "https://github.com/littleware/spacesuit.git",
-      tag: "homebrew-test-c8df2f0641a1",
+      tag:      "homebrew-test-c8df2f0641a1",
       revision: "c8df2f0641a15aee8a515c16e627636a268765ae"
   version "0.1.0-pre.c8df2f0641a1"
   license "Apache-2.0"
