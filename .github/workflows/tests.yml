@@ -48,12 +48,21 @@ jobs:
       - run: brew test-bot --only-setup
       - run: brew test-bot --only-tap-syntax
 
+      - name: Authenticate private bottle downloads
+        id: registry-auth
+        if: github.event_name != 'push' && hashFiles('Formula/*.rb') != ''
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          registry_token=$(printf '%s' "$TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$registry_token"
+          echo "token=$registry_token" >> "$GITHUB_OUTPUT"
+
       - name: Build, bottle and test the formula
         if: github.event_name != 'push' && !inputs.published_bottle && hashFiles('Formula/*.rb') != ''
         env:
           SPACESUIT_SOURCE_TOKEN: ${{ secrets.SPACESUIT_SOURCE_TOKEN }}
-          HOMEBREW_GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_GITHUB_PACKAGES_USER: ${{ github.repository_owner }}
+          HOMEBREW_DOCKER_REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
         run: |
           test -n "$SPACESUIT_SOURCE_TOKEN" || { echo 'SPACESUIT_SOURCE_TOKEN is required while the source is private.' >&2; exit 1; }
           # Homebrew clears the fetch environment; use Git's standard credential store.
@@ -72,8 +81,7 @@ jobs:
       - name: Download, pour, test and remove the published bottle
         if: inputs.published_bottle
         env:
-          HOMEBREW_GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_GITHUB_PACKAGES_USER: ${{ github.repository_owner }}
+          HOMEBREW_DOCKER_REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
           HOMEBREW_CACHE: ${{ runner.temp }}/published-bottles
           HOMEBREW_NO_AUTO_UPDATE: 1
         run: |

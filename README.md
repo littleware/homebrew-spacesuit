@@ -29,10 +29,18 @@ if you want those removed too.
 
 The tap and source are currently private. Git must be authenticated to GitHub
 to tap or build from source. Private bottles additionally require GitHub Packages
-read access, supplied through `HOMEBREW_GITHUB_PACKAGES_USER` and
-`HOMEBREW_GITHUB_PACKAGES_TOKEN`. Keep credentials out of shell history, formula
-files and Git URLs. These credentials are unnecessary once the repositories and
-bottle package are public.
+read access. Homebrew downloads them directly using its
+`HOMEBREW_DOCKER_REGISTRY_TOKEN` setting. For an existing GitHub CLI login with
+`read:packages` access:
+
+```sh
+export HOMEBREW_DOCKER_REGISTRY_TOKEN="$(gh auth token | base64 | tr -d '\n')"
+brew install littleware/spacesuit/spacesuit
+unset HOMEBREW_DOCKER_REGISTRY_TOKEN
+```
+
+Keep credentials out of shell history, formula files and remote URLs. These
+credentials are unnecessary once the repositories and bottle package are public.
 
 ```sh
 brew install --build-from-source littleware/spacesuit/spacesuit
