@@ -23,7 +23,7 @@ class Spacesuit < Formula
            "--all-features", "--locked", "--fail", "--config", "release/about.toml",
            "--output-file", "THIRD_PARTY_NOTICES.txt", "release/third-party-notices.hbs"
     pkgshare.install "LICENSE", "THIRD_PARTY_NOTICES.txt"
-    cp Formula["rust"].opt_share/"doc/rust/COPYRIGHT-library.html", pkgshare/"RUST_LIBRARY_LICENSES.html"
+    cp Formula["rust"].opt_share/"doc/rustc/COPYRIGHT-library.html", pkgshare/"RUST_LIBRARY_LICENSES.html"
   end
 
   def caveats
