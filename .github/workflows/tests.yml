@@ -67,7 +67,8 @@ jobs:
           test -n "$SPACESUIT_SOURCE_TOKEN" || { echo 'SPACESUIT_SOURCE_TOKEN is required while the source is private.' >&2; exit 1; }
           # Homebrew clears the fetch environment; use Git's standard credential store.
           umask 077
-          credential_file="$HOME/.spacesuit-source-credentials"
+          credential_file="$HOME/.config/gh/spacesuit-source-credentials"
+          mkdir -p "$(dirname "$credential_file")"
           test ! -e "$credential_file"
           trap 'rm -f "$credential_file"' EXIT
           printf 'protocol=https\nhost=github.com\npath=littleware/spacesuit.git\nusername=x-access-token\npassword=%s\n\n' "$SPACESUIT_SOURCE_TOKEN" |
