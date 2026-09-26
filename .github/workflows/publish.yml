@@ -24,6 +24,7 @@ jobs:
   pr-pull:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       actions: read
       checks: read
@@ -60,9 +61,11 @@ jobs:
             any(.files[]; .path == "Formula/spacesuit.rb") and
             all(.files[]; .path == "Formula/spacesuit.rb" or .path == "README.md")
           ' "$RUNNER_TEMP/formula-pr.json"
-          gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --event pull_request \
-            --commit "$HEAD_SHA" --json status,conclusion,headSha --limit 1 |
-            jq -e --arg sha "$HEAD_SHA" 'length == 1 and .[0].headSha == $sha and .[0].status == "completed" and .[0].conclusion == "success"'
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --event workflow_dispatch \
+            --commit "$HEAD_SHA" --json databaseId,status,conclusion,headSha,displayTitle --limit 1 |
+            jq -er --arg sha "$HEAD_SHA" '.[0] | select(.headSha == $sha and .displayTitle == "Homebrew source" and .status == "completed" and .conclusion == "success") | .databaseId')
+          gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json jobs |
+            jq -e '[.jobs[] | select(.name == "test-bot (macos-15)" or .name == "test-bot (macos-15-intel)")] | length == 2 and all(.conclusion == "success")'
 
       - name: Publish bottles and propose their metadata
         id: publish
@@ -106,7 +109,7 @@ jobs:
   merge:
     needs: pr-pull
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 12
     permissions:
       actions: write
       contents: write
@@ -118,7 +121,7 @@ jobs:
           PUBLICATION_BRANCH: ${{ needs.pr-pull.outputs.branch }}
           PUBLICATION_SHA: ${{ needs.pr-pull.outputs.sha }}
         run: |
-          gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref "$PUBLICATION_BRANCH" -F published_bottle=true
+          gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref "$PUBLICATION_BRANCH" -f mode=published
           for attempt in {1..20}; do
             run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --event workflow_dispatch \
               --branch "$PUBLICATION_BRANCH" --commit "$PUBLICATION_SHA" --json databaseId --limit 1 --jq '.[0].databaseId // empty')
