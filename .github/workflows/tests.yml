@@ -7,7 +7,7 @@ on:
       mode:
         description: Check source access, build bottles, or verify published bottles
         type: choice
-        options: [source, published, preflight]
+        options: [source, published, public, preflight]
         default: source
 
 permissions: {}
@@ -22,27 +22,27 @@ defaults:
 
 jobs:
   source-access:
-    if: inputs.mode != 'published'
+    if: inputs.mode == 'source' || inputs.mode == 'preflight'
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    permissions:
+      contents: read
     steps:
-      - name: Check private source access before starting Mac runners
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Check source access before starting Mac runners
         env:
           SPACESUIT_SOURCE_TOKEN: ${{ secrets.SPACESUIT_SOURCE_TOKEN }}
-        run: |
-          test -n "$SPACESUIT_SOURCE_TOKEN" || { echo 'SPACESUIT_SOURCE_TOKEN is required while the source is private.' >&2; exit 1; }
-          source_authorization=$(printf 'x-access-token:%s' "$SPACESUIT_SOURCE_TOKEN" | base64 | tr -d '\n')
-          echo "::add-mask::$source_authorization"
-          git config --global http.https://github.com/littleware/spacesuit.git.extraheader ''
-          git config --global --add http.https://github.com/littleware/spacesuit.git.extraheader "Authorization: basic $source_authorization"
-          trap 'git config --global --unset-all http.https://github.com/littleware/spacesuit.git.extraheader' EXIT
-          git ls-remote --exit-code https://github.com/littleware/spacesuit.git HEAD > /dev/null
+        run: bash .github/scripts/source-access.sh
+      - name: Check formula preparation
+        run: python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
 
   test-bot:
     name: test-bot (${{ matrix.os }})
     needs: source-access
-    if: ${{ !cancelled() && (inputs.mode == 'published' || (inputs.mode == 'source' && needs.source-access.result == 'success')) }}
-    timeout-minutes: ${{ inputs.mode == 'published' && 7 || matrix.build_minutes }}
+    if: ${{ !cancelled() && (inputs.mode == 'published' || inputs.mode == 'public' || (inputs.mode == 'source' && needs.source-access.result == 'success')) }}
+    timeout-minutes: ${{ (inputs.mode == 'published' || inputs.mode == 'public') && 10 || matrix.build_minutes }}
     strategy:
       fail-fast: true
       matrix:
@@ -57,6 +57,8 @@ jobs:
       checks: read
       contents: read
       packages: read
+      id-token: write
+      attestations: write
       pull-requests: read
     steps:
       - name: Set up Homebrew
@@ -81,7 +83,7 @@ jobs:
 
       - name: Authenticate private bottle downloads
         id: registry-auth
-        if: hashFiles('Formula/*.rb') != ''
+        if: inputs.mode != 'public' && github.event.repository.private
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -95,14 +97,7 @@ jobs:
           SPACESUIT_SOURCE_TOKEN: ${{ secrets.SPACESUIT_SOURCE_TOKEN }}
           HOMEBREW_DOCKER_REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
         run: |
-          test -n "$SPACESUIT_SOURCE_TOKEN" || { echo 'SPACESUIT_SOURCE_TOKEN is required while the source is private.' >&2; exit 1; }
-          # Override setup-homebrew's general GitHub header only for the source repository.
-          source_authorization=$(printf 'x-access-token:%s' "$SPACESUIT_SOURCE_TOKEN" | base64 | tr -d '\n')
-          echo "::add-mask::$source_authorization"
-          git config --global http.https://github.com/littleware/spacesuit.git.extraheader ''
-          git config --global --add http.https://github.com/littleware/spacesuit.git.extraheader "Authorization: basic $source_authorization"
-          trap 'git config --global --unset-all http.https://github.com/littleware/spacesuit.git.extraheader' EXIT
-          git ls-remote --exit-code https://github.com/littleware/spacesuit.git HEAD > /dev/null
+          bash .github/scripts/source-access.sh bash -euo pipefail <<'BUILD'
           # Fixed upstream dependency set approved for both native builds.
           # Newer Rust lacks an Intel bottle; never compile the compiler in CI.
           export HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_AUTO_UPDATE=1
@@ -126,24 +121,51 @@ jobs:
           brew uninstall spacesuit
           test ! -e "$prefix"
           test ! -e "$(brew --prefix)/bin/spacesuit"
+          BUILD
+
+      - name: Attest source-built bottles
+        if: inputs.mode == 'source' && !github.event.repository.private
+        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3.3.0
+        with:
+          subject-path: '*.bottle.tar.gz'
 
       - name: Download, pour, test and remove the published bottle
-        if: inputs.mode == 'published'
+        id: installed
+        if: inputs.mode == 'published' || inputs.mode == 'public'
         env:
           HOMEBREW_DOCKER_REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
           HOMEBREW_CACHE: ${{ runner.temp }}/published-bottles
           HOMEBREW_NO_AUTO_UPDATE: 1
+          MODE: ${{ inputs.mode }}
         run: |
+          if [[ "$MODE" == public ]]; then
+            unset HOMEBREW_DOCKER_REGISTRY_TOKEN HOMEBREW_GITHUB_API_TOKEN HOMEBREW_GITHUB_PACKAGES_TOKEN GH_TOKEN GITHUB_TOKEN SSH_AUTH_SOCK
+            export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0
+            export GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader GIT_CONFIG_VALUE_0=
+            export GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1=
+            git -c credential.helper= ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" HEAD >/dev/null
+            git -c credential.helper= ls-remote --exit-code https://github.com/littleware/spacesuit.git HEAD >/dev/null
+          fi
           formula=littleware/spacesuit/spacesuit
           brew install --force-bottle "$formula"
           brew info --json=v2 "$formula" | jq -e '.formulae[0].installed[0].poured_from_bottle == true'
           brew test "$formula"
           brew reinstall --force-bottle "$formula"
           brew test "$formula"
+          echo "bottle=$(brew --cache --force-bottle "$formula")" >> "$GITHUB_OUTPUT"
           prefix=$(brew --prefix "$formula")
           brew uninstall "$formula"
           test ! -e "$prefix"
           test ! -e "$(brew --prefix)/bin/spacesuit"
+
+      - name: Verify the downloaded public bottle's build provenance
+        if: inputs.mode == 'public'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BOTTLE: ${{ steps.installed.outputs.bottle }}
+        run: |
+          gh attestation verify "$BOTTLE" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/tests.yml" --deny-self-hosted-runners
 
       - name: Upload bottles
         if: success() && inputs.mode == 'source'

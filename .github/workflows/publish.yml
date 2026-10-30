@@ -122,7 +122,9 @@ jobs:
           PUBLICATION_BRANCH: ${{ needs.pr-pull.outputs.branch }}
           PUBLICATION_SHA: ${{ needs.pr-pull.outputs.sha }}
         run: |
-          gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref "$PUBLICATION_BRANCH" -f mode=published
+          mode=published
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility) == public ]]; then mode=public; fi
+          gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref "$PUBLICATION_BRANCH" -f mode="$mode"
           for attempt in {1..20}; do
             run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --event workflow_dispatch \
               --branch "$PUBLICATION_BRANCH" --commit "$PUBLICATION_SHA" --json databaseId --limit 1 --jq '.[0].databaseId // empty')

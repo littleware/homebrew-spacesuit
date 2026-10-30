@@ -1,0 +1,46 @@
+"""Render the complete source formula from a reviewed signed release bundle."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+
+def render(directory, checksum, repository):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/spacesuit", repository):
+        raise ValueError("Invalid source repository")
+    sums = (directory / "SHA256SUMS").read_bytes()
+    if hashlib.sha256(sums).hexdigest() != checksum:
+        raise ValueError("Checksum list differs from the reviewed candidate")
+    files = {}
+    for line in sums.decode("ascii").splitlines():
+        match = re.fullmatch(r"([0-9a-f]{64})  ([A-Za-z0-9][A-Za-z0-9._+-]*)", line)
+        if not match or match[2] in files:
+            raise ValueError("Invalid checksum list")
+        files[match[2]] = match[1]
+    for name in ("release.json", "collaboration.bundle.json"):
+        if hashlib.sha256((directory / name).read_bytes()).hexdigest() != files.get(name):
+            raise ValueError("Formula input bytes differ from the candidate")
+    metadata = json.loads((directory / "release.json").read_text())
+    if (not re.fullmatch(r"[0-9a-f]{40}", metadata["sourceRevision"])
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", metadata["version"])):
+        raise ValueError("A frozen source revision and stable package version are required")
+    values = {"REPOSITORY": repository, "REVISION": metadata["sourceRevision"],
+              "VERSION": metadata["version"], "PAYLOAD_SHA256": files["collaboration.bundle.json"]}
+    formula = (Path(__file__).parent.parent / "templates/spacesuit.rb.in").read_text()
+    for key, value in values.items():
+        formula = formula.replace("@" + key + "@", value)
+    return formula
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bundle", type=Path, required=True)
+    parser.add_argument("--checksums-sha256", required=True)
+    parser.add_argument("--repository", default="littleware/spacesuit")
+    args = parser.parse_args()
+    try:
+        sys.stdout.write(render(args.bundle, args.checksums_sha256, args.repository))
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"Formula preparation failed: {error}\n")
