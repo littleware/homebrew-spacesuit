@@ -40,3 +40,7 @@ compiler. Completions and license notices are included with the CLI.
 
 - [Spacesuit documentation](https://github.com/littleware/spacesuit/tree/main/docs)
 - [Maintaining and publishing this tap](MAINTAINING.md)
+
+## License
+
+This tap is licensed under the [Apache License 2.0](LICENSE).
