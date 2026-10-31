@@ -126,39 +126,15 @@ From a separate checkout of this tap, set `BUNDLE` to the absolute precheck
 input directory on the Mac and `CHECKSUMS_SHA256` to its reviewed digest:
 
 ```sh
-set -euo pipefail
-gh auth setup-git
-test -z "$(brew list --versions spacesuit 2>/dev/null)"
-test ! -e "$(brew --prefix)/bin/spacesuit"
-test ! -L "$(brew --prefix)/bin/spacesuit"
-test ! -d "$(brew --repository)/Library/Taps/spacesuit-local/homebrew-precheck"
-brew tap-new spacesuit-local/precheck
-python3 .github/scripts/prepare-release.py --bundle "$BUNDLE" \
-  --checksums-sha256 "$CHECKSUMS_SHA256" --local-payload \
-  > "$(brew --repository spacesuit-local/precheck)/Formula/spacesuit.rb"
-brew trust --formula spacesuit-local/precheck/spacesuit
-brew install --build-bottle spacesuit-local/precheck/spacesuit
-scratch=$(mktemp -d "${TMPDIR:-/tmp}/spacesuit-bottle-precheck.XXXXXX")
-test -d "$scratch" && test -z "$(ls -A "$scratch")"
-cd "$scratch"
-brew bottle --json spacesuit-local/precheck/spacesuit
-bottles=(./*.bottle.tar.gz)
-test "${#bottles[@]}" -eq 1 && test -f "${bottles[0]}"
-brew uninstall spacesuit-local/precheck/spacesuit
-HOMEBREW_DEVELOPER=1 brew install --force-bottle "${bottles[0]}"
-brew test spacesuit-local/precheck/spacesuit
-HOMEBREW_DEVELOPER=1 brew reinstall --force-bottle "${bottles[0]}"
-brew test spacesuit-local/precheck/spacesuit
-prefix=$(brew --prefix spacesuit-local/precheck/spacesuit)
-brew uninstall spacesuit-local/precheck/spacesuit
-test ! -e "$prefix"
-test ! -e "$(brew --prefix)/bin/spacesuit"
-brew untrust --formula spacesuit-local/precheck/spacesuit
-brew untap spacesuit-local/precheck
+bash .github/scripts/physical-precheck.sh "$BUNDLE" "$CHECKSUMS_SHA256"
 ```
 
-Run the commands with shell error checking enabled (`set -euo pipefail`), and
-stop on a failed prerequisite. The [formula trust commands](https://docs.brew.sh/Tap-Trust)
+The helper explicitly uses Bash and stops on a failed prerequisite. Configure
+private-source Git authentication before running it; the helper does not
+change global Git authentication. It prints the temporary tap and bottle
+directory before installation. A failure leaves its fixtures for inspection;
+a successful run removes its test installation and tap, retaining the bottle.
+The [formula trust commands](https://docs.brew.sh/Tap-Trust)
 grant and remove trust for this one temporary formula. The checks exercise
 source compilation, bottle installation and binding at the current prefix,
 the exact collaboration payload, configuration, completions, notices,
