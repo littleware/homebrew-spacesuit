@@ -14,7 +14,7 @@ tap=spacesuit-local/precheck
 
 # List the complete installed set: a failed read must not mean "absent".
 installed=$(brew list --formula --versions)
-if printf '%s\n' "$installed" | grep -Eq '^([^[:space:]]+/)?spacesuit([[:space:]]|$)'; then
+if grep -Eq '^([^[:space:]]+/)?spacesuit([[:space:]]|$)' <<< "$installed"; then
   fail 'Spacesuit is already installed in Homebrew; preserve it and stop'
 fi
 brew_prefix=$(brew --prefix)
