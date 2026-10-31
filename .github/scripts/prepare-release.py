@@ -1,4 +1,4 @@
-"""Render the complete source formula from a reviewed signed release bundle."""
+"""Render the complete source formula from reviewed release or local precheck inputs."""
 import argparse
 import hashlib
 import json
@@ -7,7 +7,7 @@ import re
 import sys
 
 
-def render(directory, checksum, repository):
+def render(directory, checksum, repository, *, local_payload=False):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/spacesuit", repository):
         raise ValueError("Invalid source repository")
     sums = (directory / "SHA256SUMS").read_bytes()
@@ -27,7 +27,9 @@ def render(directory, checksum, repository):
             or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", metadata["version"])):
         raise ValueError("A frozen source revision and stable package version are required")
     values = {"REPOSITORY": repository, "REVISION": metadata["sourceRevision"],
-              "VERSION": metadata["version"], "PAYLOAD_SHA256": files["collaboration.bundle.json"]}
+              "VERSION": metadata["version"], "PAYLOAD_SHA256": files["collaboration.bundle.json"],
+              "PAYLOAD_URL": ((directory / "collaboration.bundle.json").resolve().as_uri() if local_payload else
+                              f"https://github.com/{repository}/releases/download/v{metadata['version']}/collaboration.bundle.json")}
     formula = (Path(__file__).parent.parent / "templates/spacesuit.rb.in").read_text()
     for key, value in values.items():
         formula = formula.replace("@" + key + "@", value)
@@ -39,8 +41,10 @@ if __name__ == "__main__":
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--checksums-sha256", required=True)
     parser.add_argument("--repository", default="littleware/spacesuit")
+    parser.add_argument("--local-payload", action="store_true",
+                        help="Render a temporary Mac precheck formula using the checked local payload; never publish this formula")
     args = parser.parse_args()
     try:
-        sys.stdout.write(render(args.bundle, args.checksums_sha256, args.repository))
+        sys.stdout.write(render(args.bundle, args.checksums_sha256, args.repository, local_payload=args.local_payload))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"Formula preparation failed: {error}\n")

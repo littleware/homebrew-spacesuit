@@ -15,7 +15,7 @@ class Spacesuit < Formula
   depends_on :macos
 
   resource "collaboration-payload" do
-    url "https://github.com/@REPOSITORY@/releases/download/v@VERSION@/collaboration.bundle.json"
+    url "@PAYLOAD_URL@"
     sha256 "@PAYLOAD_SHA256@"
   end
 

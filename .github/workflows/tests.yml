@@ -111,7 +111,8 @@ jobs:
           brew install --force-bottle rust cargo-about
           brew install --build-bottle littleware/spacesuit/spacesuit
           brew audit --strict spacesuit
-          brew test spacesuit
+          # --build-bottle skips post-install. Verify the installation binding
+          # after pouring, so the bottle never contains a build-prefix manifest.
           brew bottle --json --root-url=https://ghcr.io/v2/littleware/homebrew-spacesuit spacesuit
           brew bottle --merge --write --no-commit ./*.bottle.json
           brew uninstall --force spacesuit

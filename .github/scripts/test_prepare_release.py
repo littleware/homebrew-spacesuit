@@ -29,6 +29,9 @@ class FormulaPreparation(unittest.TestCase):
             self.assertIn(hashlib.sha256(payload).hexdigest(), formula)
             self.assertNotIn("bottle do", formula)
             self.assertNotRegex(formula, r"@[A-Z_]+@")
+            local = prepare.render(root, checksum, "owner/spacesuit", local_payload=True)
+            public_url = "https://github.com/owner/spacesuit/releases/download/v0.2.0/collaboration.bundle.json"
+            self.assertEqual(local, formula.replace(public_url, (root / "collaboration.bundle.json").as_uri()))
             with self.assertRaisesRegex(ValueError, "Checksum list differs"):
                 prepare.render(root, "0" * 64, "owner/spacesuit")
             (root / "collaboration.bundle.json").write_bytes(b"substituted")

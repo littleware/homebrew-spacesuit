@@ -26,7 +26,9 @@ User installation instructions are in the [README](README.md).
    excluded from this package.
 2. Manually run **brew test-bot** on the reviewed formula branch with mode
    `source` and let both native checks pass. Each job builds from source,
-   audits and tests the formula, builds a bottle, then reinstalls and tests it.
+   audits the formula, builds a bottle, then pours and tests it. Homebrew skips
+   post-install when building bottles; the binding is created and checked only
+   after the bottle is poured into its actual installation prefix.
 3. Review the PR, then manually run **Publish bottles** on `main`, supplying
    its number and full reviewed head SHA. Leave the source PR open for this
    step. Keep that PR limited to the formula and any accompanying README edit;
@@ -99,6 +101,73 @@ The workflows never change visibility. Source builds use anonymous access
 when available and require the source token only while access is private.
 Public bottles must be rebuilt with this workflow after the tap becomes
 public so their attestations can be verified by consumers.
+
+## Physical Mac precheck before signing
+
+The new installation can be exercised privately before signing or public
+cutover. Use a reviewed input directory containing `release.json` with the
+frozen `sourceRevision` and product `version`, the real
+`collaboration.bundle.json` built from that source, and `SHA256SUMS` covering
+those files. Retain the reviewed checksum-list digest separately. These are
+precheck inputs, not a signed release bundle. The owning Spacesuit checkout's
+`packaging/collaboration/build_bundle.py --source-bundle` validates the payload
+again while Homebrew installs it.
+
+Run on a Mac with Homebrew, Python 3.11+ and GitHub CLI access to the private
+source. `gh auth setup-git` configures the existing GitHub login for Git; do
+not embed a token in a clone URL or formula. Stop if Spacesuit is already
+installed in Homebrew or its command exists in Homebrew's `bin` directory.
+A separate Mac user still shares that Homebrew prefix. Preserve any native
+Spacesuit installation; this procedure only manages the temporary test formula.
+Keep the input directory until checks and cleanup finish because the temporary
+formula refers to its local payload.
+
+From a separate checkout of this tap, set `BUNDLE` to the absolute precheck
+input directory on the Mac and `CHECKSUMS_SHA256` to its reviewed digest:
+
+```sh
+set -euo pipefail
+gh auth setup-git
+test -z "$(brew list --versions spacesuit 2>/dev/null)"
+test ! -e "$(brew --prefix)/bin/spacesuit"
+test ! -L "$(brew --prefix)/bin/spacesuit"
+test ! -d "$(brew --repository)/Library/Taps/spacesuit-local/homebrew-precheck"
+brew tap-new spacesuit-local/precheck
+python3 .github/scripts/prepare-release.py --bundle "$BUNDLE" \
+  --checksums-sha256 "$CHECKSUMS_SHA256" --local-payload \
+  > "$(brew --repository spacesuit-local/precheck)/Formula/spacesuit.rb"
+brew trust --formula spacesuit-local/precheck/spacesuit
+brew install --build-bottle spacesuit-local/precheck/spacesuit
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/spacesuit-bottle-precheck.XXXXXX")
+test -d "$scratch" && test -z "$(ls -A "$scratch")"
+cd "$scratch"
+brew bottle --json spacesuit-local/precheck/spacesuit
+bottles=(./*.bottle.tar.gz)
+test "${#bottles[@]}" -eq 1 && test -f "${bottles[0]}"
+brew uninstall spacesuit-local/precheck/spacesuit
+HOMEBREW_DEVELOPER=1 brew install --force-bottle "${bottles[0]}"
+brew test spacesuit-local/precheck/spacesuit
+HOMEBREW_DEVELOPER=1 brew reinstall --force-bottle "${bottles[0]}"
+brew test spacesuit-local/precheck/spacesuit
+prefix=$(brew --prefix spacesuit-local/precheck/spacesuit)
+brew uninstall spacesuit-local/precheck/spacesuit
+test ! -e "$prefix"
+test ! -e "$(brew --prefix)/bin/spacesuit"
+brew untrust --formula spacesuit-local/precheck/spacesuit
+brew untap spacesuit-local/precheck
+```
+
+Run the commands with shell error checking enabled (`set -euo pipefail`), and
+stop on a failed prerequisite. The [formula trust commands](https://docs.brew.sh/Tap-Trust)
+grant and remove trust for this one temporary formula. The checks exercise
+source compilation, bottle installation and binding at the current prefix,
+the exact collaboration payload, configuration, completions, notices,
+reinstall and removal. Re-pouring into the same prefix does not prove
+changed-prefix relocation. Retain the concise
+command results and source revision; the temporary tap, bottle files and build
+caches are disposable. Never commit the locally rendered formula or publish
+its bottle: it contains a machine-local resource URL. Actual public downloads,
+signing/notarization and the Slack conversation journey remain separate checks.
 
 ## Homebrew/core submission
 
