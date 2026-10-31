@@ -21,6 +21,9 @@ class Spacesuit < Formula
 
   def fetch
     system "cargo", "fetch", *std_cargo_fetch_args
+    system "cargo", "about", "generate", "--manifest-path", "Cargo.toml", "--workspace",
+           "--all-features", "--locked", "--fail", "--config", "release/about.toml",
+           "--output-file", "THIRD_PARTY_NOTICES.txt", "release/third-party-notices.hbs"
   end
 
   def install
@@ -37,9 +40,6 @@ class Spacesuit < Formula
              "--output", buildpath/"verified-collaboration.bundle.json"
     end
     share.install buildpath/"verified-collaboration.bundle.json" => "collaboration.bundle.json"
-    system "cargo", "about", "generate", "--manifest-path", "Cargo.toml", "--workspace",
-           "--all-features", "--locked", "--fail", "--config", "release/about.toml",
-           "--output-file", "THIRD_PARTY_NOTICES.txt", "release/third-party-notices.hbs"
     pkgshare.install "LICENSE", "THIRD_PARTY_NOTICES.txt"
     cp Formula["rust"].opt_share/"doc/rustc/COPYRIGHT-library.html", pkgshare/"RUST_LIBRARY_LICENSES.html"
   end
