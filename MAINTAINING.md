@@ -29,6 +29,9 @@ User installation instructions are in the [README](README.md).
    audits the formula, builds a bottle, then pours and tests it. Homebrew skips
    post-install when building bottles; the binding is created and checked only
    after the bottle is poured into its actual installation prefix.
+   The formula's network-enabled fetch phase prepares Cargo dependencies and
+   dependency notices, including upstream license files. The offline install
+   phase packages those notices from the same build directory.
 3. Review the PR, then manually run **Publish bottles** on `main`, supplying
    its number and full reviewed head SHA. Leave the source PR open for this
    step. Keep that PR limited to the formula and any accompanying README edit;
@@ -113,8 +116,8 @@ precheck inputs, not a signed release bundle. The owning Spacesuit checkout's
 `packaging/collaboration/build_bundle.py --source-bundle` validates the payload
 again while Homebrew installs it.
 
-Run on a Mac with Homebrew, Python 3.11+ and GitHub CLI access to the private
-source. `gh auth setup-git` configures the existing GitHub login for Git; do
+Run on a Mac with Homebrew 6 or newer, Python 3.11+ and GitHub CLI access to the
+private source. `gh auth setup-git` configures the existing GitHub login for Git; do
 not embed a token in a clone URL or formula. Stop if Spacesuit is already
 installed in Homebrew or its command exists in Homebrew's `bin` directory.
 A separate Mac user still shares that Homebrew prefix. Preserve any native
