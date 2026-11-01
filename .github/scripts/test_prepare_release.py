@@ -13,7 +13,7 @@ spec.loader.exec_module(prepare)
 class FormulaPreparation(unittest.TestCase):
     def test_frozen_source_and_resource_are_rendered_without_old_bottle_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             metadata = json.dumps({"sourceRevision": "a" * 40, "version": "0.2.0"}).encode()
             payload = b"frozen collaboration payload"
             (root / "release.json").write_bytes(metadata)

@@ -29,7 +29,7 @@ class Spacesuit < Formula
   def install
     ENV["SPACESUIT_SOURCE_REVISION"] = stable.specs[:revision]
     ENV["SPACESUIT_BUILD_ID"] = "homebrew-#{version}"
-    system "cargo", "install", "--bins", *std_cargo_args(path: "crates/spacesuit-cli"), "--offline"
+    system "cargo", "install", "--bins", *std_cargo_args(path: "crates/spacesuit-cli")
     libexec.install bin/"spacesuit-setup"
     generate_completions_from_executable(bin/"spacesuit", "completion", shells: [:bash, :zsh])
 
