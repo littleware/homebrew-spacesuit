@@ -1,5 +1,6 @@
 require "json"
 require "digest"
+@DOWNLOAD_SUPPORT@
 
 class Spacesuit < Formula
   desc "Isolated development environments for coding agents"

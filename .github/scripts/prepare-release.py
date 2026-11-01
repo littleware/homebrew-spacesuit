@@ -31,6 +31,7 @@ def render(directory, checksum, repository, *, local_payload=False, private_rele
     values = {"REPOSITORY": repository, "REVISION": metadata["sourceRevision"],
               "VERSION": metadata["version"], "PRODUCT_VERSION": metadata["version"],
               "PAYLOAD_AUTH": "", "TRUST_CAVEAT": "",
+              "DOWNLOAD_SUPPORT": "",
               "PAYLOAD_SHA256": files["collaboration.bundle.json"],
               "PAYLOAD_URL": ((directory / "collaboration.bundle.json").resolve().as_uri() if local_payload else
                               f"https://github.com/{repository}/releases/download/v{metadata['version']}/collaboration.bundle.json")}
@@ -57,6 +58,7 @@ def render(directory, checksum, repository, *, local_payload=False, private_rele
                    f"https://github.com/{repository}/releases/download/{tag}/collaboration.bundle.json"):
             raise ValueError("Private payload asset differs from the frozen candidate")
         values.update(VERSION=f"{metadata['version']}-pre.{metadata['sourceRevision'][:12]}",
+                      DOWNLOAD_SUPPORT='require_relative "../lib/github_release"',
                       PAYLOAD_URL=api_url,
                       PAYLOAD_AUTH=',\n        headers: ["Accept: application/octet-stream",\n'
                                    '                  "Authorization: Bearer #{ENV.fetch(\"HOMEBREW_GITHUB_API_TOKEN\", \"\")}"]',
