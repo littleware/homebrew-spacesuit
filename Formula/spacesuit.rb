@@ -17,7 +17,7 @@ class Spacesuit < Formula
   resource "collaboration-payload" do
     url "https://api.github.com/repos/littleware/spacesuit/releases/assets/0",
         headers: ["Accept: application/octet-stream",
-                  "Authorization: Bearer #{ENV.fetch("HOMEBREW_SPACESUIT_SOURCE_TOKEN", "")}"]
+                  "Authorization: Bearer #{ENV.fetch("HOMEBREW_GITHUB_API_TOKEN", "")}"]
     sha256 "0ac52469e47b46d6f89aec9821680bd838edec3237ff02265e088afbae77eec3"
   end
 
