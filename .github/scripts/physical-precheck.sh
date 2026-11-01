@@ -38,6 +38,8 @@ brew bottle --json "$formula"
 bottles=(./*.bottle.tar.gz)
 [[ ${#bottles[@]} == 1 && -f ${bottles[0]} ]] || fail 'expected exactly one local bottle'
 brew uninstall "$formula"
+# Homebrew removes formula-specific trust on uninstall; renew it for the pour.
+brew trust --formula "$formula"
 HOMEBREW_DEVELOPER=1 brew install --force-bottle "${bottles[0]}"
 brew test "$formula"
 HOMEBREW_DEVELOPER=1 brew reinstall --force-bottle "${bottles[0]}"
