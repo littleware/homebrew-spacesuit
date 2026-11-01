@@ -107,6 +107,30 @@ public so their attestations can be verified by consumers.
 
 ## Physical Mac precheck before signing
 
+For an owner-authorized published private test version, first publish the tested
+payload in a non-latest prerelease tagged `homebrew-test-<source prefix>` in the
+existing private source repository. Verify the repository is still private and
+download/verify the frozen assets before preparing the formula:
+
+```sh
+gh api repos/littleware/spacesuit --jq '.visibility'
+gh api "repos/littleware/spacesuit/releases/tags/$TEST_TAG" > "$RELEASE_JSON"
+python3 .github/scripts/prepare-release.py --bundle "$BUNDLE" \
+  --checksums-sha256 "$CHECKSUMS_SHA256" \
+  --private-release-json "$RELEASE_JSON" > Formula/spacesuit.rb
+```
+
+This emits a version below the eventual stable release, an unsigned-build
+caveat and the exact release-asset API URL/digest. Source builds need a
+repository-read credential in `HOMEBREW_SPACESUIT_SOURCE_TOKEN` for that private
+resource, in addition to Git authentication. Supply it only in the build
+process environment; never write its value into the formula or logs. Homebrew
+handles the authenticated download. Poured bottles already contain the verified
+resource and need only the existing private registry access described above.
+Keep the normal source-build, standard bottle and PR publication path; record
+each architecture actually built and installed. A local native-ARM64 check
+does not establish native Intel execution or signed/public distribution.
+
 The new installation can be exercised privately before signing or public
 cutover. Use a reviewed input directory containing `release.json` with the
 frozen `sourceRevision` and product `version`, the real

@@ -15,7 +15,7 @@ class Spacesuit < Formula
   depends_on :macos
 
   resource "collaboration-payload" do
-    url "@PAYLOAD_URL@"
+    url "@PAYLOAD_URL@"@PAYLOAD_AUTH@
     sha256 "@PAYLOAD_SHA256@"
   end
 
@@ -49,12 +49,12 @@ class Spacesuit < Formula
   end
 
   def caveats
-    "Install Docker Desktop or OrbStack to run Spacesuit environments."
+    "@TRUST_CAVEAT@Install Docker Desktop or OrbStack to run Spacesuit environments."
   end
 
   test do
     identity = JSON.parse(shell_output("#{bin}/spacesuit --version --format json")).fetch("product")
-    assert_equal version.to_s, identity.fetch("productVersion")
+    assert_equal "@PRODUCT_VERSION@", identity.fetch("productVersion")
     assert_equal stable.specs[:revision], identity.fetch("sourceRevision")
     assert_equal "macos", identity.fetch("targetOs")
     assert_equal Hardware::CPU.arm? ? "arm64" : "amd64", identity.fetch("targetArchitecture")
