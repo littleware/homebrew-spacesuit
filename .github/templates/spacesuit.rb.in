@@ -1,5 +1,6 @@
 require "json"
 require "digest"
+@DOWNLOAD_SUPPORT@
 
 class Spacesuit < Formula
   desc "Isolated development environments for coding agents"
@@ -15,7 +16,7 @@ class Spacesuit < Formula
   depends_on :macos
 
   resource "collaboration-payload" do
-    url "@PAYLOAD_URL@"
+    url "@PAYLOAD_URL@"@PAYLOAD_AUTH@
     sha256 "@PAYLOAD_SHA256@"
   end
 
@@ -34,7 +35,7 @@ class Spacesuit < Formula
     generate_completions_from_executable(bin/"spacesuit", "completion", shells: [:bash, :zsh])
 
     resource("collaboration-payload").stage do
-      system Formula["python@3.13"].opt_bin/"python3.13",
+      system formula_opt_bin("python@3.13")/"python3.13",
              buildpath/"packaging/collaboration/build_bundle.py",
              "--source-bundle", Pathname.pwd/"collaboration.bundle.json",
              "--output", buildpath/"verified-collaboration.bundle.json"
@@ -49,12 +50,13 @@ class Spacesuit < Formula
   end
 
   def caveats
-    "Install Docker Desktop or OrbStack to run Spacesuit environments."
+    "@TRUST_CAVEAT@" \
+      "Install Docker Desktop or OrbStack to run Spacesuit environments."
   end
 
   test do
     identity = JSON.parse(shell_output("#{bin}/spacesuit --version --format json")).fetch("product")
-    assert_equal version.to_s, identity.fetch("productVersion")
+    assert_equal "@PRODUCT_VERSION@", identity.fetch("productVersion")
     assert_equal stable.specs[:revision], identity.fetch("sourceRevision")
     assert_equal "macos", identity.fetch("targetOs")
     assert_equal Hardware::CPU.arm? ? "arm64" : "amd64", identity.fetch("targetArchitecture")

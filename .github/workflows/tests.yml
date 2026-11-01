@@ -95,6 +95,7 @@ jobs:
         if: inputs.mode == 'source'
         env:
           SPACESUIT_SOURCE_TOKEN: ${{ secrets.SPACESUIT_SOURCE_TOKEN }}
+          HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.SPACESUIT_SOURCE_TOKEN }}
           HOMEBREW_DOCKER_REGISTRY_TOKEN: ${{ steps.registry-auth.outputs.token }}
         run: |
           bash .github/scripts/source-access.sh bash -euo pipefail <<'BUILD'
