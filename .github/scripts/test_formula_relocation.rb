@@ -6,7 +6,7 @@ require "tmpdir"
 
 # Homebrew loads the installed formula from a keg's .brew directory. The
 # private downloader remains in the tap and must not become a keg dependency.
-source = Tap.fetch("littleware/spacesuit").path/"Formula/spacesuit.rb"
+source = Pathname(__dir__).parent.parent/"Formula/spacesuit.rb"
 Dir.mktmpdir("spacesuit-formula-", HOMEBREW_CELLAR.to_s) do |directory|
   installed = Pathname(directory)/"0/.brew/spacesuit.rb"
   installed.dirname.mkpath
