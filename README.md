@@ -14,6 +14,12 @@ Homebrew selects the appropriate bottle. Docker Desktop or OrbStack is required
 to run local environments; install and start your preferred backend separately.
 For private releases, follow the [authentication instructions](MAINTAINING.md#private-testing).
 
+The current private test version is `0.1.0-pre.e1b258a0a5e2`. Its Apple Silicon
+macOS 27 bottle is hosted as a GitHub Release asset in the private Spacesuit
+repository; repository read access is sufficient. Other Mac configurations use
+the source build. This test version is unsigned; signing is deferred until
+public release.
+
 ## Upgrade and uninstall
 
 ```sh
