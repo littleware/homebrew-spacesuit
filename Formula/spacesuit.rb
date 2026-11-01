@@ -6,15 +6,11 @@ class Spacesuit < Formula
   desc "Isolated development environments for coding agents"
   homepage "https://github.com/littleware/spacesuit"
   url "https://github.com/littleware/spacesuit.git",
-      revision: "e1b258a0a5e26d4705d235560c92928a68c6b3f5"
-  version "0.1.0-pre.e1b258a0a5e2"
+      revision: "c34729a2a7e94ff8f1425c368cb8764a3e46afbe"
+  version "0.1.0-pre.c34729a2a7e9"
   license "Apache-2.0"
 
-  bottle do
-    root_url "https://github.com/littleware/spacesuit/releases/download/homebrew-bottles-e1b258a0a5e2",
-             using: SpacesuitPrivateReleaseDownloadStrategy
-    sha256 cellar: :any_skip_relocation, arm64_golden_gate: "559fce3d6b08b88ba9193893632dbab09fd51e7ad4fbe676c3c27186f05b55eb"
-  end
+  env :std
 
   depends_on "cargo-about" => :build
   depends_on "python@3.13" => :build
