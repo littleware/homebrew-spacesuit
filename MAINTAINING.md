@@ -122,7 +122,7 @@ python3 .github/scripts/prepare-release.py --bundle "$BUNDLE" \
 
 This emits a version below the eventual stable release, an unsigned-build
 caveat and the exact release-asset API URL/digest. Source builds need a
-repository-read credential in `HOMEBREW_SPACESUIT_SOURCE_TOKEN` for that private
+repository-read credential in `HOMEBREW_GITHUB_API_TOKEN` for that private
 resource, in addition to Git authentication. Supply it only in the build
 process environment; never write its value into the formula or logs. Homebrew
 handles the authenticated download. Poured bottles already contain the verified

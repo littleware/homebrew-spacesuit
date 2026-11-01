@@ -59,7 +59,7 @@ def render(directory, checksum, repository, *, local_payload=False, private_rele
         values.update(VERSION=f"{metadata['version']}-pre.{metadata['sourceRevision'][:12]}",
                       PAYLOAD_URL=api_url,
                       PAYLOAD_AUTH=',\n        headers: ["Accept: application/octet-stream",\n'
-                                   '                  "Authorization: Bearer #{ENV.fetch(\"HOMEBREW_SPACESUIT_SOURCE_TOKEN\", \"\")}"]',
+                                   '                  "Authorization: Bearer #{ENV.fetch(\"HOMEBREW_GITHUB_API_TOKEN\", \"\")}"]',
                       TRUST_CAVEAT="Unsigned private test build; signing and notarization are deferred. ")
     formula = (Path(__file__).parent.parent / "templates/spacesuit.rb.in").read_text()
     for key, value in values.items():

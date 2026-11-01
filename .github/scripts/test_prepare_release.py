@@ -61,7 +61,7 @@ class FormulaPreparation(unittest.TestCase):
             self.assertIn('version "0.2.0-pre.aaaaaaaaaaaa"', formula)
             self.assertIn('assert_equal "0.2.0", identity.fetch("productVersion")', formula)
             self.assertIn(release["assets"][0]["url"], formula)
-            self.assertIn('ENV.fetch("HOMEBREW_SPACESUIT_SOURCE_TOKEN", "")', formula)
+            self.assertIn('ENV.fetch("HOMEBREW_GITHUB_API_TOKEN", "")', formula)
             self.assertIn("Unsigned private test build", formula)
             for field, value in (("tag_name", "v0.2.0"), ("draft", True), ("prerelease", False)):
                 with self.subTest(field=field):
