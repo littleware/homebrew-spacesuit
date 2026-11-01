@@ -110,6 +110,7 @@ jobs:
           git -C "$core" fetch --depth=1 origin f12daddaa72b27c7c2e239093de71304d9805666
           git -C "$core" checkout --detach FETCH_HEAD
           brew install --force-bottle rust cargo-about
+          brew ruby .github/scripts/test_formula_relocation.rb
           brew install --build-bottle littleware/spacesuit/spacesuit
           brew audit --strict spacesuit
           # --build-bottle skips post-install. Verify the installation binding

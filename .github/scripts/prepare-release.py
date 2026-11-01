@@ -58,7 +58,7 @@ def render(directory, checksum, repository, *, local_payload=False, private_rele
                    f"https://github.com/{repository}/releases/download/{tag}/collaboration.bundle.json"):
             raise ValueError("Private payload asset differs from the frozen candidate")
         values.update(VERSION=f"{metadata['version']}-pre.{metadata['sourceRevision'][:12]}",
-                      DOWNLOAD_SUPPORT='require_relative "../lib/github_release"',
+                      DOWNLOAD_SUPPORT='require "#{Tap.fetch("littleware/spacesuit").path}/lib/github_release"',
                       PAYLOAD_URL=api_url,
                       PAYLOAD_AUTH=',\n        headers: ["Accept: application/octet-stream",\n'
                                    '                  "Authorization: Bearer #{ENV.fetch(\"HOMEBREW_GITHUB_API_TOKEN\", \"\")}"]',

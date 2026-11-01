@@ -1,6 +1,6 @@
 require "json"
 require "digest"
-require_relative "../lib/github_release"
+require "#{Tap.fetch("littleware/spacesuit").path}/lib/github_release"
 
 class Spacesuit < Formula
   desc "Isolated development environments for coding agents"
