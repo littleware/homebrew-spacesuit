@@ -1,4 +1,5 @@
 import hashlib
+import copy
 import importlib.util
 import json
 from pathlib import Path
@@ -37,6 +38,46 @@ class FormulaPreparation(unittest.TestCase):
             (root / "collaboration.bundle.json").write_bytes(b"substituted")
             with self.assertRaisesRegex(ValueError, "input bytes differ"):
                 prepare.render(root, checksum, "owner/spacesuit")
+
+    def test_private_prerelease_binds_remote_asset_and_keeps_product_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            metadata = json.dumps({"sourceRevision": "a" * 40, "version": "0.2.0"}).encode()
+            payload = b"frozen collaboration payload"
+            (root / "release.json").write_bytes(metadata)
+            (root / "collaboration.bundle.json").write_bytes(payload)
+            payload_hash = hashlib.sha256(payload).hexdigest()
+            sums = (f"{hashlib.sha256(metadata).hexdigest()}  release.json\n"
+                    f"{payload_hash}  collaboration.bundle.json\n").encode()
+            (root / "SHA256SUMS").write_bytes(sums)
+            checksum = hashlib.sha256(sums).hexdigest()
+            tag = "homebrew-test-" + "a" * 12
+            release = {"tag_name": tag, "draft": False, "prerelease": True, "assets": [{
+                "id": 42, "name": "collaboration.bundle.json", "state": "uploaded",
+                "size": len(payload), "digest": "sha256:" + payload_hash,
+                "url": "https://api.github.com/repos/owner/spacesuit/releases/assets/42",
+                "browser_download_url": f"https://github.com/owner/spacesuit/releases/download/{tag}/collaboration.bundle.json"}]}
+            formula = prepare.render(root, checksum, "owner/spacesuit", private_release=release)
+            self.assertIn('version "0.2.0-pre.aaaaaaaaaaaa"', formula)
+            self.assertIn('assert_equal "0.2.0", identity.fetch("productVersion")', formula)
+            self.assertIn(release["assets"][0]["url"], formula)
+            self.assertIn('ENV.fetch("HOMEBREW_GITHUB_API_TOKEN", "")', formula)
+            self.assertIn("Unsigned private test build", formula)
+            for field, value in (("tag_name", "v0.2.0"), ("draft", True), ("prerelease", False)):
+                with self.subTest(field=field):
+                    changed = copy.deepcopy(release)
+                    changed[field] = value
+                    with self.assertRaises(ValueError):
+                        prepare.render(root, checksum, "owner/spacesuit", private_release=changed)
+            for field, value in (("url", "https://example.com/42"), ("digest", "sha256:" + "0" * 64),
+                                 ("size", len(payload) + 1), ("id", True), ("state", "new")):
+                with self.subTest(field=field):
+                    changed = copy.deepcopy(release)
+                    changed["assets"][0][field] = value
+                    with self.assertRaises(ValueError):
+                        prepare.render(root, checksum, "owner/spacesuit", private_release=changed)
+            with self.assertRaises(ValueError):
+                prepare.render(root, checksum, "owner/spacesuit", local_payload=True, private_release=release)
 
 
 if __name__ == "__main__":

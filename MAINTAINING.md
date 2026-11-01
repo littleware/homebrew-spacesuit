@@ -85,27 +85,56 @@ formulae, workflow files or remote URLs.
 ## Private testing
 
 While the tap and source are private, Git must be authenticated to GitHub to
-tap or build from source. Private bottles additionally require GitHub Packages
-read access. Homebrew uses its `HOMEBREW_DOCKER_REGISTRY_TOKEN` setting for these
-downloads. With an existing GitHub CLI login that has `read:packages` access:
+tap or build from source. The current private validation bottles are hosted as
+GitHub Release assets in the existing private Spacesuit repository. They do
+not require GitHub Packages or registry permissions. With an existing GitHub
+CLI login that can read that repository:
 
 ```sh
-export HOMEBREW_DOCKER_REGISTRY_TOKEN="$(gh auth token | base64 | tr -d '\n')"
+export HOMEBREW_GITHUB_API_TOKEN="$(gh auth token)"
 brew install littleware/spacesuit/spacesuit
-unset HOMEBREW_DOCKER_REGISTRY_TOKEN
+unset HOMEBREW_GITHUB_API_TOKEN
 ```
 
-Keep credential values out of shell history and logs. These download credentials
-are unnecessary when the source, tap and bottle package are all public.
+The private release download strategy resolves the exact tag and filename to
+GitHub's authenticated asset API; Homebrew verifies the bottle checksum before
+installation. Keep credential values out of formulae, shell output and logs.
+Public release assets can use ordinary URLs without this private strategy.
 
-Keep packages private during private testing. Public distribution requires a
-deliberate owner visibility change for the source, tap and bottle package.
-The workflows never change visibility. Source builds use anonymous access
-when available and require the source token only while access is private.
-Public bottles must be rebuilt with this workflow after the tap becomes
-public so their attestations can be verified by consumers.
+Build and test private validation bottles locally, using `brew bottle --json`
+with a `--root-url` under the intended GitHub release. Upload only the reviewed
+bottle and checksum files to a non-latest private prerelease at the frozen source
+commit. Submit its formula metadata through a PR, then test an actual download
+from an empty cache before merging. Do not invoke the hosted registry publisher
+for this private validation path. The existing registry workflows remain a
+separate publication mechanism; they never change repository/package visibility.
+Signing and public release remain owner-deferred.
 
 ## Physical Mac precheck before signing
+
+For an owner-authorized published private test version, first publish the tested
+payload in a non-latest prerelease tagged `homebrew-test-<source prefix>` in the
+existing private source repository. Verify the repository is still private and
+download/verify the frozen assets before preparing the formula:
+
+```sh
+gh api repos/littleware/spacesuit --jq '.visibility'
+gh api "repos/littleware/spacesuit/releases/tags/$TEST_TAG" > "$RELEASE_JSON"
+python3 .github/scripts/prepare-release.py --bundle "$BUNDLE" \
+  --checksums-sha256 "$CHECKSUMS_SHA256" \
+  --private-release-json "$RELEASE_JSON" > Formula/spacesuit.rb
+```
+
+This emits a version below the eventual stable release, an unsigned-build
+caveat and the exact release-asset API URL/digest. Source builds need a
+repository-read credential in `HOMEBREW_GITHUB_API_TOKEN` for that private
+resource, in addition to Git authentication. Supply it only in the build
+process environment; never write its value into the formula or logs. Homebrew
+handles the authenticated download. Poured bottles already contain the verified
+resource and need only the existing private registry access described above.
+Keep the normal source-build, standard bottle and PR publication path; record
+each architecture actually built and installed. A local native-ARM64 check
+does not establish native Intel execution or signed/public distribution.
 
 The new installation can be exercised privately before signing or public
 cutover. Use a reviewed input directory containing `release.json` with the
