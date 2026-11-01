@@ -36,7 +36,7 @@ class Spacesuit < Formula
     generate_completions_from_executable(bin/"spacesuit", "completion", shells: [:bash, :zsh])
 
     resource("collaboration-payload").stage do
-      system Formula["python@3.13"].opt_bin/"python3.13",
+      system formula_opt_bin("python@3.13")/"python3.13",
              buildpath/"packaging/collaboration/build_bundle.py",
              "--source-bundle", Pathname.pwd/"collaboration.bundle.json",
              "--output", buildpath/"verified-collaboration.bundle.json"
@@ -51,7 +51,8 @@ class Spacesuit < Formula
   end
 
   def caveats
-    "Unsigned private test build; signing and notarization are deferred. Install Docker Desktop or OrbStack to run Spacesuit environments."
+    "Unsigned private test build; signing and notarization are deferred. " \
+      "Install Docker Desktop or OrbStack to run Spacesuit environments."
   end
 
   test do
