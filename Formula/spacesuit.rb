@@ -10,6 +10,12 @@ class Spacesuit < Formula
   version "0.1.0-pre.c34729a2a7e9"
   license "Apache-2.0"
 
+  bottle do
+    root_url "https://github.com/littleware/spacesuit/releases/download/homebrew-bottles-c34729a2a7e9",
+             using: SpacesuitPrivateReleaseDownloadStrategy
+    sha256 cellar: :any_skip_relocation, golden_gate: "b24a937417302527632cadfd128d7416e0f09ae1584d0401b8be7bc842ee943e"
+  end
+
   env :std
 
   depends_on "cargo-about" => :build
