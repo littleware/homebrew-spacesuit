@@ -1,0 +1,147 @@
+name: Publish bottles
+run-name: 'Publish bottles #${{ inputs.pull_request }} @ ${{ inputs.head_sha }}'
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull_request:
+        description: Reviewed formula pull request number
+        required: true
+      head_sha:
+        description: Full reviewed commit SHA (must have passed brew test-bot)
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: publish-bottles
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash -euo pipefail {0}
+
+jobs:
+  pr-pull:
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: read
+      contents: write
+      issues: read
+      packages: write
+      pull-requests: write
+    outputs:
+      branch: ${{ steps.publish.outputs.branch }}
+      pull_request: ${{ steps.publish.outputs.pull_request }}
+      sha: ${{ steps.publish.outputs.sha }}
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up git
+        id: git-setup
+        uses: Homebrew/actions/git-user-config@b5774e604ae5b43db5b6eb59a831cb604f1ce660 # 2026.12.07.1
+
+      - name: Check the reviewed head and completed builds
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PULL_REQUEST: ${{ inputs.pull_request }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+        run: |
+          [[ "$PULL_REQUEST" =~ ^[1-9][0-9]*$ && "$HEAD_SHA" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]
+          gh pr view "$PULL_REQUEST" --repo "$GITHUB_REPOSITORY" \
+            --json state,isDraft,headRefOid,baseRefName,isCrossRepository,files > "$RUNNER_TEMP/formula-pr.json"
+          jq -e --arg sha "$HEAD_SHA" '
+            .state == "OPEN" and .isDraft == false and .headRefOid == $sha and
+            .baseRefName == "main" and .isCrossRepository == false and
+            any(.files[]; .path == "Formula/spacesuit.rb") and
+            all(.files[]; .path == "Formula/spacesuit.rb" or .path == "README.md")
+          ' "$RUNNER_TEMP/formula-pr.json"
+          run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --event workflow_dispatch \
+            --commit "$HEAD_SHA" --json databaseId,status,conclusion,headSha,displayTitle --limit 1 |
+            jq -er --arg sha "$HEAD_SHA" '.[0] | select(.headSha == $sha and .displayTitle == "Homebrew source" and .status == "completed" and .conclusion == "success") | .databaseId')
+          gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json jobs |
+            jq -e '[.jobs[] | select(.name == "test-bot (macos-15)" or .name == "test-bot (macos-15-intel)")] | length == 2 and all(.conclusion == "success")'
+
+      - name: Publish bottles and propose their metadata
+        id: publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_GIT_COMMITTER_NAME: ${{ steps.git-setup.outputs.name }}
+          HOMEBREW_GIT_COMMITTER_EMAIL: ${{ steps.git-setup.outputs.email }}
+          HOMEBREW_GITHUB_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_GITHUB_PACKAGES_USER: ${{ github.repository_owner }}
+          HEAD_SHA: ${{ inputs.head_sha }}
+          PULL_REQUEST: ${{ inputs.pull_request }}
+        run: |
+          branch="codex/bottles-${PULL_REQUEST}-${HEAD_SHA:0:12}"
+          git checkout -b "$branch" origin/main
+          tap="${GITHUB_REPOSITORY_OWNER}/${GITHUB_REPOSITORY#*/homebrew-}"
+          brew pr-pull --branch-okay --tap="$tap" --head-sha="$HEAD_SHA" "$PULL_REQUEST"
+          # GitHub signs API-created commits, satisfying the repository's signature rule.
+          base_sha=$(git rev-parse origin/main)
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$base_sha"
+          git diff --name-only origin/main -- Formula/spacesuit.rb README.md |
+            while IFS= read -r path; do
+              jq -n --arg path "$path" --rawfile content "$path" '{path: $path, contents: ($content | @base64)}'
+            done | jq -s . > "$RUNNER_TEMP/additions.json"
+          jq -n --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch" --arg sha "$base_sha" \
+            --arg title "Publish Spacesuit bottles from #$PULL_REQUEST" --slurpfile additions "$RUNNER_TEMP/additions.json" '
+            {query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+             variables: {input: {branch: {repositoryNameWithOwner: $repo, branchName: $branch}, expectedHeadOid: $sha,
+               message: {headline: $title}, fileChanges: {additions: $additions[0]}}}}
+          ' > "$RUNNER_TEMP/commit.json"
+          publication_sha=$(gh api graphql --input "$RUNNER_TEMP/commit.json" --jq .data.createCommitOnBranch.commit.oid)
+          printf 'Publish the bottles built and tested from %s.\n\nCloses #%s.\n\nBoth native Mac jobs must download, pour and test these published bottles before this PR is squash-merged.\n' "$HEAD_SHA" "$PULL_REQUEST" > "$RUNNER_TEMP/bottle-pr.md"
+          url=$(gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$branch" \
+            --title "Publish Spacesuit bottles from #$PULL_REQUEST" --body-file "$RUNNER_TEMP/bottle-pr.md")
+          {
+            echo "branch=$branch"
+            echo "pull_request=${url##*/}"
+            echo "sha=$publication_sha"
+          } >> "$GITHUB_OUTPUT"
+          echo "Bottle metadata: $url" >> "$GITHUB_STEP_SUMMARY"
+
+  merge:
+    needs: pr-pull
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Run both bottle checks on the publication PR's exact commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLICATION_BRANCH: ${{ needs.pr-pull.outputs.branch }}
+          PUBLICATION_SHA: ${{ needs.pr-pull.outputs.sha }}
+        run: |
+          gh workflow run tests.yml --repo "$GITHUB_REPOSITORY" --ref "$PUBLICATION_BRANCH" -f mode=public
+          for attempt in {1..20}; do
+            run_id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow tests.yml --event workflow_dispatch \
+              --branch "$PUBLICATION_BRANCH" --commit "$PUBLICATION_SHA" --json databaseId --limit 1 --jq '.[0].databaseId // empty')
+            if [[ -n "$run_id" ]]; then break; fi
+            echo "Waiting for bottle checks to start ($attempt/20)."
+            sleep 3
+          done
+          test -n "$run_id"
+          gh run watch "$run_id" --repo "$GITHUB_REPOSITORY" --exit-status --interval 15
+
+      - name: Squash-merge the verified bottle metadata
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_PR: ${{ inputs.pull_request }}
+          SOURCE_SHA: ${{ inputs.head_sha }}
+          PUBLICATION_PR: ${{ needs.pr-pull.outputs.pull_request }}
+          PUBLICATION_SHA: ${{ needs.pr-pull.outputs.sha }}
+        run: |
+          test "$(gh pr view "$SOURCE_PR" --repo "$GITHUB_REPOSITORY" --json headRefOid --jq .headRefOid)" = "$SOURCE_SHA"
+          gh pr merge "$PUBLICATION_PR" --repo "$GITHUB_REPOSITORY" --squash \
+            --match-head-commit "$PUBLICATION_SHA" --delete-branch
