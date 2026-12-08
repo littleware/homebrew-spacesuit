@@ -9,6 +9,7 @@ With a GitHub CLI login that has read access to this private tap, run the follow
 ```sh
 gh auth setup-git
 brew tap littleware/spacesuit
+brew trust --formula littleware/spacesuit/spacesuit
 HOMEBREW_GITHUB_API_TOKEN="$(gh auth token)" brew install littleware/spacesuit/spacesuit
 spacesuit --version --format json
 brew test littleware/spacesuit/spacesuit

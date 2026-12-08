@@ -10,6 +10,13 @@ class Spacesuit < Formula
   version "0.1.0-pre.9ce506acb15d"
   license "Apache-2.0"
 
+  bottle do
+    root_url "https://github.com/littleware/homebrew-spacesuit/releases/download/homebrew-test-9ce506acb15d",
+             using: SpacesuitPrivateReleaseDownloadStrategy
+    rebuild 1
+    sha256 cellar: :any_skip_relocation, arm64_golden_gate: "fbcf2ae9f3b444e2e37f78e9ab9b5611ce06d35a2fd4ce1f091014c5a11aecdd"
+  end
+
   depends_on "cargo-about" => :build
   depends_on "python@3.13" => :build
   depends_on "rust" => :build
