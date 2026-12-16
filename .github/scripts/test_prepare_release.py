@@ -3,6 +3,8 @@ import copy
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -12,6 +14,26 @@ spec.loader.exec_module(prepare)
 
 
 class FormulaPreparation(unittest.TestCase):
+    def test_local_formula_binds_the_reviewed_payload_to_the_complete_source_revision(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            payload = b"reviewed payload\n"
+            (root / "collaboration.bundle.json").write_bytes(payload)
+            for revision in ("a" * 40, "a" * 64, "a" * 63 + "b"):
+                with self.subTest(revision=revision):
+                    metadata = json.dumps({"sourceRevision": revision, "version": "0.2.0"}).encode()
+                    (root / "release.json").write_bytes(metadata)
+                    sums = (f"{hashlib.sha256(metadata).hexdigest()}  release.json\n"
+                            f"{hashlib.sha256(payload).hexdigest()}  collaboration.bundle.json\n").encode()
+                    (root / "SHA256SUMS").write_bytes(sums)
+                    formula = subprocess.check_output([
+                        sys.executable, "-B", prepare.__file__, "--bundle", directory,
+                        "--checksums-sha256", hashlib.sha256(sums).hexdigest(), "--local-payload",
+                    ], text=True)
+                    binding = hashlib.sha256(revision.encode("ascii") + b"\0" + payload).hexdigest()
+                    self.assertIn('url "https://github.com/littleware/spacesuit.git"', formula)
+                    self.assertIn(f'ENV["SPACESUIT_COLLABORATION_BINDING"] = "{binding}"', formula)
+
     def test_frozen_source_and_resource_are_rendered_without_old_bottle_metadata(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve()
@@ -60,6 +82,8 @@ class FormulaPreparation(unittest.TestCase):
             formula = prepare.render(root, checksum, "owner/spacesuit", asset_repository="owner/homebrew-stage", private_release=release)
             self.assertIn('version "0.2.0-pre.aaaaaaaaaaaa"', formula)
             self.assertIn('assert_equal "0.2.0", identity.fetch("productVersion")', formula)
+            binding = hashlib.sha256(b"a" * 64 + b"\0" + payload).hexdigest()
+            self.assertIn(f'ENV["SPACESUIT_COLLABORATION_BINDING"] = "{binding}"', formula)
             self.assertIn(release["assets"][0]["browser_download_url"], formula)
             self.assertIn('url "https://github.com/owner/spacesuit.git"', formula)
             with self.assertRaises(ValueError):

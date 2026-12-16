@@ -35,6 +35,7 @@ class Spacesuit < Formula
     generate_completions_from_executable(bin/"spacesuit", "completion", shells: [:bash, :zsh])
 
     resource("collaboration-payload").stage do
+      ENV["SPACESUIT_COLLABORATION_BINDING"] = "@PAYLOAD_BINDING@"
       system formula_opt_bin("python@3.13")/"python3.13",
              buildpath/"packaging/collaboration/build_bundle.py",
              "--source-bundle", Pathname.pwd/"collaboration.bundle.json",

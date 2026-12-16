@@ -65,13 +65,13 @@ publication; workflows do not bypass them or push directly to `main`.
   permissions and the protected-PR flow.
 
 Keep exact dependency versions, snapshot hashes and job limits in those files.
-Record version-specific qualification results in the Spacesuit
-[release evidence](https://github.com/littleware/spacesuit/tree/main/spec/reports/work-packages/WP-017).
+Record version-specific qualification results in the private release tracker.
 
 ## Actions setup
 
 - Configure `SPACESUIT_SOURCE_TOKEN` as a fine-grained Actions secret with
-  **Contents: read** on `littleware/spacesuit` and the staging tap while the source is private.
+  **Contents: read** on `littleware/spacesuit` and the staging tap for new candidates.
+  Keep the previous source accessible while its formula is still in use.
 - The tap's `GITHUB_TOKEN` reads its own checks/artifacts and publishes its own
   bottle package. Allow Actions to create pull requests. Jobs request their
   required permissions; the repository default can remain read-only.
@@ -144,7 +144,15 @@ frozen `sourceRevision` and product `version`, the real
 those files. Retain the reviewed checksum-list digest separately. These are
 precheck inputs, not a signed release bundle. The owning Spacesuit checkout's
 `packaging/collaboration/build_bundle.py --source-bundle` validates the payload
-again while Homebrew installs it.
+again while Homebrew installs it. The renderer defaults to
+`littleware/spacesuit`. Set `SPACESUIT_SOURCE_REPOSITORY` for a physical
+precheck against a different reviewed source.
+
+The renderer checks both input files against the reviewed checksums before
+computing the SHA-256 of the full source revision, a zero byte and the exact
+bundle bytes. The formula passes this value to the installer through
+`SPACESUIT_COLLABORATION_BINDING`. Regenerate the formula when either input
+changes. Keep the source pin and the bottle from the same verified build.
 
 Run on a Mac with Homebrew 6 or newer, Python 3.11+ and GitHub CLI access to the
 private source. `gh auth setup-git` configures the existing GitHub login for Git; do

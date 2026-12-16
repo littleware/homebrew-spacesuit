@@ -23,7 +23,7 @@ tap_directory="$(brew --repository)/Library/Taps/spacesuit-local/homebrew-preche
   fail 'Homebrew bin already contains a Spacesuit command; preserve it and stop'
 [[ ! -e $tap_directory && ! -L $tap_directory ]] || fail 'the temporary tap already exists'
 rendered=$(python3 -B "$script_directory/prepare-release.py" --bundle "$bundle" \
-  --repository "${SPACESUIT_SOURCE_REPOSITORY:-littleware/spacesuit}" --checksums-sha256 "$checksum" --local-payload)
+  ${SPACESUIT_SOURCE_REPOSITORY:+--repository "$SPACESUIT_SOURCE_REPOSITORY"} --checksums-sha256 "$checksum" --local-payload)
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/spacesuit-bottle-precheck.XXXXXX")
 [[ -d $scratch && -z $(ls -A "$scratch") ]] || fail 'the bottle directory is not empty'

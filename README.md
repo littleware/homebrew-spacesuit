@@ -1,6 +1,8 @@
 # Spacesuit staging tap
 
-This private tap installs the unsigned Spacesuit review build from the [staging source repository](https://github.com/littleware/spacesuit). The bottle targets Apple Silicon on macOS 27. The formula pins the full source commit and verifies the downloaded assets by SHA-256.
+This private tap installs the unsigned Spacesuit review build from the [previous staging source](https://github.com/littleware/spacesuit). The bottle targets Apple Silicon on macOS 27. The formula pins the full source commit and verifies the downloaded assets by SHA-256.
+
+New release preparations use [spacesuit](https://github.com/littleware/spacesuit). The installed formula stays pinned to its matching source and bottle until the next verified release.
 
 ## Install
 
