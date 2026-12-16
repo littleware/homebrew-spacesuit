@@ -179,7 +179,9 @@ The [formula trust commands](https://docs.brew.sh/Tap-Trust)
 grant and remove trust for this one temporary formula. The checks exercise
 source compilation, bottle installation and binding at the current prefix,
 the exact collaboration payload, configuration, completions, notices,
-reinstall and removal. Re-pouring into the same prefix does not prove
+reinstall and removal. The helper writes a local bottle URL and checksum
+into the temporary formula and verifies that both operations poured a bottle.
+Re-pouring into the same prefix does not prove
 changed-prefix relocation. Retain the concise
 command results and source revision; the temporary tap, bottle files and build
 caches are disposable. Never commit the locally rendered formula or publish
