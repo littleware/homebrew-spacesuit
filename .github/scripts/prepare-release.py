@@ -19,15 +19,21 @@ def render(directory, checksum, repository, *, local_payload=False):
         if not match or match[2] in files:
             raise ValueError("Invalid checksum list")
         files[match[2]] = match[1]
+    inputs = {}
     for name in ("release.json", "collaboration.bundle.json"):
-        if hashlib.sha256((directory / name).read_bytes()).hexdigest() != files.get(name):
+        inputs[name] = (directory / name).read_bytes()
+        if hashlib.sha256(inputs[name]).hexdigest() != files.get(name):
             raise ValueError("Formula input bytes differ from the candidate")
-    metadata = json.loads((directory / "release.json").read_text())
+    metadata = json.loads(inputs["release.json"])
     if (not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", metadata["sourceRevision"])
             or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", metadata["version"])):
         raise ValueError("A frozen source revision and stable package version are required")
+    # Match the producer's source_binding using the two reviewed inputs.
+    binding = hashlib.sha256(metadata["sourceRevision"].encode("ascii") + b"\0")
+    binding.update(inputs["collaboration.bundle.json"])
     values = {"REPOSITORY": repository, "REVISION": metadata["sourceRevision"],
               "VERSION": metadata["version"], "PRODUCT_VERSION": metadata["version"],
+              "PAYLOAD_BINDING": binding.hexdigest(),
               "PAYLOAD_SHA256": files["collaboration.bundle.json"],
               "PAYLOAD_URL": ((directory / "collaboration.bundle.json").resolve().as_uri() if local_payload else
                               f"https://github.com/{repository}/releases/download/v{metadata['version']}/collaboration.bundle.json")}
