@@ -1,0 +1,21 @@
+name: Pull request checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify formula generation and scripts
+        run: |
+          python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
+          bash -n .github/scripts/physical-precheck.sh
+          ruby -c .github/scripts/test_formula_relocation.rb
+          if test -f Formula/spacesuit.rb; then ruby -c Formula/spacesuit.rb; fi

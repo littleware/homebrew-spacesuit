@@ -50,6 +50,12 @@ class FormulaPreparation(unittest.TestCase):
             self.assertIn('/releases/download/v0.2.0/collaboration.bundle.json', formula)
             self.assertIn(hashlib.sha256(payload).hexdigest(), formula)
             self.assertNotIn("bottle do", formula)
+            self.assertIn('url "https://github.com/littleware/spacesuit.git"', formula)
+            self.assertIn('url "https://github.com/littleware/spacesuit/releases/download/v0.2.0/collaboration.bundle.json"', formula)
+            self.assertNotIn("file://", formula)
+            self.assertNotIn("using:", formula)
+            self.assertNotIn("ENV.fetch", formula)
+            self.assertIn(hashlib.sha256(b"a" * 64 + b"\0" + payload).hexdigest(), formula)
             self.assertNotRegex(formula, r"@[A-Z_]+@")
             local = prepare.render(root, checksum, "littleware/spacesuit", local_payload=True)
             public_url = "https://github.com/littleware/spacesuit/releases/download/v0.2.0/collaboration.bundle.json"

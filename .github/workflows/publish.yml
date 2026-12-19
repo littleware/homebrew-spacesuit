@@ -84,7 +84,7 @@ jobs:
           git checkout -b "$branch" origin/main
           tap="${GITHUB_REPOSITORY_OWNER}/${GITHUB_REPOSITORY#*/homebrew-}"
           brew pr-pull --branch-okay --tap="$tap" --head-sha="$HEAD_SHA" "$PULL_REQUEST"
-          # GitHub signs API-created commits, satisfying the repository's signature rule.
+          # Use the GitHub commit API to sign the reviewed metadata.
           base_sha=$(git rev-parse origin/main)
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/heads/$branch" -f sha="$base_sha"
           git diff --name-only origin/main -- Formula/spacesuit.rb README.md |
