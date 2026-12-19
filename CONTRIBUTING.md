@@ -1,7 +1,8 @@
 # Contributing to the tap
 
-Use a Git client with SHA-256 object support (Git 2.30 or newer), Python
-3.11 or newer and Ruby. Run the following from the repository root.
+Use Git, Python 3.11 or newer, Bash and Ruby. A normal clone of this
+repository works with the default Git object format. Run these checks from
+the repository root. They use local fixtures and leave Homebrew untouched.
 
 ```sh
 python3 -B -m unittest discover -s .github/scripts -p 'test_*.py'
