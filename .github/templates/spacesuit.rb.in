@@ -19,6 +19,19 @@ class Spacesuit < Formula
     sha256 "@PAYLOAD_SHA256@"
   end
 
+  # Homebrew's generated library notice can omit the external crate attributions.
+  # Extract only the notice from the matching upstream compiler distribution.
+  resource "rust-library-notices" do
+    on_arm do
+      url "https://static.rust-lang.org/dist/2026-08-20/rustc-1.98.0-aarch64-apple-darwin.tar.xz"
+      sha256 "287edbc2e285b9c23ef7b085413b90cb8539909eda9c4b49f2a55ec0b52819d4"
+    end
+    on_intel do
+      url "https://static.rust-lang.org/dist/2026-08-20/rustc-1.98.0-x86_64-apple-darwin.tar.xz"
+      sha256 "c82d8f536955a9d6fc4465637fce5dcacf1d3913a98b5eb7edd9ead5a8b3f509"
+    end
+  end
+
   def fetch
     system "cargo", "fetch", *std_cargo_fetch_args
     system "cargo", "about", "generate", "--manifest-path", "Cargo.toml", "--workspace",
@@ -27,6 +40,9 @@ class Spacesuit < Formula
   end
 
   def install
+    rust_commit = Utils.safe_popen_read("rustc", "--version", "--verbose")[/^commit-hash: (\h+)$/, 1]
+    odie "Update Rust library notices for this toolchain" unless rust_commit == "88d9e12ae178fab0fb5cc050a94da85685d449ea"
+
     ENV["SPACESUIT_SOURCE_REVISION"] = stable.specs[:revision]
     ENV["SPACESUIT_BUILD_ID"] = "homebrew-#{version}"
     system "cargo", "install", "--bins", *std_cargo_args(path: "crates/spacesuit-cli")
@@ -42,7 +58,10 @@ class Spacesuit < Formula
     end
     share.install buildpath/"verified-collaboration.bundle.json" => "collaboration.bundle.json"
     pkgshare.install "LICENSE", "THIRD_PARTY_NOTICES.txt"
-    cp Formula["rust"].opt_share/"doc/rustc/COPYRIGHT-library.html", pkgshare/"RUST_LIBRARY_LICENSES.html"
+    cp Formula["rust"].opt_share/"doc/rustc/COPYRIGHT-library.html", pkgshare/"HOMEBREW_RUST_LIBRARY_LICENSES.html"
+    resource("rust-library-notices").stage do
+      pkgshare.install "rustc/share/doc/rust/COPYRIGHT-library.html" => "RUST_LIBRARY_LICENSES.html"
+    end
   end
 
   post_install_steps do
@@ -69,8 +88,10 @@ class Spacesuit < Formula
     shell_output("#{bin}/spacesuit config validate invalid.yaml 2>&1", 2)
     assert_path_exists bash_completion/"spacesuit"
     assert_path_exists zsh_completion/"_spacesuit"
-    %w[LICENSE THIRD_PARTY_NOTICES.txt RUST_LIBRARY_LICENSES.html].each do |notice|
+    %w[LICENSE THIRD_PARTY_NOTICES.txt HOMEBREW_RUST_LIBRARY_LICENSES.html].each do |notice|
       assert_predicate pkgshare/notice, :size?
     end
+    assert_equal "68129500b616d5838629e68f55ff3aed5e096dacf60ce9eb41bbe599a563afa6",
+                 Digest::SHA256.file(pkgshare/"RUST_LIBRARY_LICENSES.html").hexdigest
   end
 end

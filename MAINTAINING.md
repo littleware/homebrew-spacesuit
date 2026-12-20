@@ -36,3 +36,22 @@
 
 Local prechecks use `--local-payload` and a disposable Homebrew prefix.
 A formula containing a local file URL must never be committed or published.
+
+## Rust library notices
+
+Homebrew builds the CLI with its own Rust compiler. Its generated notice can
+have an empty section for external crates. Keep that file as
+`HOMEBREW_RUST_LIBRARY_LICENSES.html` and install the complete upstream
+`COPYRIGHT-library.html` as `RUST_LIBRARY_LICENSES.html`. The formula uses
+the matching Rust archive only for that document. Neither the archive nor
+its compiler belongs in the bottle.
+
+When updating the pinned Homebrew core revision, check `rustc --version --verbose`
+on both builders. If Rust changes, update the template's expected commit and
+the two archive URLs and checksums from the corresponding
+[Rust distribution manifest](https://static.rust-lang.org/dist/channel-rust-1.98.0.toml).
+Verify each archive before extracting `rustc/share/doc/rust/COPYRIGHT-library.html`
+under its top-level directory. Review the actual external crate credits,
+including `gimli` and `rustc-demangle`. Compare the two documents byte for byte
+before updating the shared SHA-256 in the formula test. Run `brew test` on
+both poured bottles and check that the Homebrew copy is unchanged.
