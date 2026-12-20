@@ -41,7 +41,7 @@ class Spacesuit < Formula
 
   def install
     rust_commit = Utils.safe_popen_read("rustc", "--version", "--verbose")[/^commit-hash: (\h+)$/, 1]
-    odie "Update Rust library notices for this toolchain" unless rust_commit == "88d9e12ae178fab0fb5cc050a94da85685d449ea"
+    odie "Refresh Rust library notices for this compiler" if rust_commit != "88d9e12ae178fab0fb5cc050a94da85685d449ea"
 
     ENV["SPACESUIT_SOURCE_REVISION"] = stable.specs[:revision]
     ENV["SPACESUIT_BUILD_ID"] = "homebrew-#{version}"
