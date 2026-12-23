@@ -103,7 +103,7 @@ jobs:
           brew audit --strict spacesuit
           # --build-bottle skips post-install. Verify the installation binding
           # after pouring, so the bottle never contains a build-prefix manifest.
-          brew bottle --json --root-url="https://ghcr.io/v2/$GITHUB_REPOSITORY" spacesuit
+          brew bottle --json --root-url="https://ghcr.io/v2/littleware/spacesuit" spacesuit
           brew bottle --merge --write --no-commit ./*.bottle.json
           brew uninstall --force spacesuit
           brew trust --formula "$formula"

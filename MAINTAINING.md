@@ -1,38 +1,52 @@
 # Updating the Spacesuit formula
 
-1. Obtain the signed prerelease bundle and its independently reviewed
-   `SHA256SUMS` digest from the [Spacesuit release workflow](https://github.com/littleware/spacesuit).
-   Verify signatures, provenance, source revision and anonymous availability
-   of the source and collaboration payload. Use one build attempt throughout.
-2. From the tap root, render the formula on a new branch. Use an absolute
-   path for `BUNDLE`. Render to a temporary file so a failed check preserves
-   the previous formula.
+Ask the [Spacesuit release skill](https://github.com/littleware/spacesuit/blob/main/.agents/skills/spacesuit-release/SKILL.md)
+to prepare the next release, or start **Release Spacesuit** on source main.
+The source prepares the version, notes and signed draft. No tap input is needed.
+Its one publication approval covers the tap. The source sends the exact
+approved source revision, package version, checksum-list digest and tap
+main revision. See [release setup](https://github.com/littleware/spacesuit/blob/main/release/signing.md)
+for the GitHub App, Actions permissions and `SPACESUIT_RELEASE_BOT`.
+The app has dispatch and read access. The tap uses its own workflow token
+for signed commits, PRs, uploads and the squash merge.
 
-   ```sh
-   set -eu
-   mkdir -p Formula
-   output=$(mktemp)
-   python3 -B .github/scripts/prepare-release.py --bundle "$BUNDLE" \
-     --checksums-sha256 "$CHECKSUMS_SHA256" > "$output"
-   ruby -c "$output"
-   cp "$output" Formula/spacesuit.rb
-   rm "$output"
-   ```
+1. **Publish bottles** accepts only the configured app on the expected
+   public main. It fetches the public prerelease checksum list, release
+   metadata and collaboration resource. It checks the approved digest,
+   version and source before rendering the formula with its payload binding.
+   The first formula PR also replaces the pending-release text in the README.
+2. **Homebrew source** builds, exercises and attests the Apple Silicon
+   and Intel bottles. The publisher downloads both artifacts by dispatched
+   run ID and verifies their provenance against the exact formula commit.
+   It uses Homebrew's registry path `ghcr.io/littleware/spacesuit/spacesuit`.
+3. The metadata PR carries the reviewed formula and both bottle hashes.
+   **Homebrew public** must install, test, reinstall and remove both bottles
+   anonymously and verify provenance. Only then does the tap squash-merge
+   that head. It checks the merge signature, parent and complete tree against
+   the tested revision before closing the source PR and returning the run ID.
+   Spacesuit checks the result against this tap's main before going stable.
 
-3. Review the exact Git revision, version, payload URL, checksum and binding.
-   Submit the formula and any installation instructions in a pull request.
-   Keep workflow changes separate. Run **brew test-bot** in `source` mode
-   on the reviewed branch. Confirm both native builds, local pours, tests,
-   attestations and uploaded bottle files for that commit.
-4. With release authorization, dispatch **Publish bottles** on `main`
-   using the formula pull request number and its complete head ID. This
-   workflow writes packages, opens a bottle metadata pull request and
-   tests both architectures in `public` mode before merging. The workflow
-   needs permission to create pull requests. Check the resulting formula
-   and the anonymous installation run against the merged content.
-5. Supply the verified bottle commit and run ID to the Spacesuit publisher.
-   Confirm the formula version and both bottle checksums before promoting
-   the release.
+### Recovery and local review
+
+Inspect the linked runs before resuming from the source workflow. Identical
+source or metadata proposals can be reused. If the matching formula already
+landed, the tap repeats the public checks on main without uploading again.
+If an upload failed before its metadata commit, check the registry first.
+Never replace an existing version or delete a conflicting proposal to retry.
+
+To inspect the formula locally, run the following from the tap root with
+the verified candidate directory and digest. This writes only to a temporary
+file.
+
+```sh
+set -eu
+output=$(mktemp)
+python3 -B .github/scripts/prepare-release.py --bundle "$BUNDLE" \
+  --checksums-sha256 "$CHECKSUMS_SHA256" > "$output"
+ruby -c "$output"
+cat "$output"
+rm "$output"
+```
 
 Local prechecks use `--local-payload` and a disposable Homebrew prefix.
 A formula containing a local file URL must never be committed or published.
