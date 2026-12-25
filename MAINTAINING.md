@@ -7,6 +7,8 @@ Its one publication approval covers the tap. The source sends the exact
 approved source revision, package version, checksum-list digest and tap
 main revision. See [release setup](https://github.com/littleware/spacesuit/blob/main/release/signing.md)
 for the GitHub App, Actions permissions and `SPACESUIT_RELEASE_BOT`.
+Keep that variable name in [the tap's actionlint configuration](.github/actionlint.yaml)
+so Homebrew checks the workflows against this repository's variables.
 The app has dispatch and read access. The tap uses its own workflow token
 for signed commits, PRs, uploads and the squash merge.
 
@@ -16,7 +18,9 @@ for signed commits, PRs, uploads and the squash merge.
    version and source before rendering the formula with its payload binding.
    The first formula PR also replaces the pending-release text in the README.
 2. **Homebrew source** builds, exercises and attests the Apple Silicon
-   and Intel bottles. The publisher downloads both artifacts by dispatched
+   and Intel bottles. The publisher polls the dispatched run ID until it
+   completes, then checks the workflow, revision, event, mode, attempt and
+   results of both native jobs. It downloads both artifacts by dispatched
    run ID and verifies their provenance against the exact formula commit.
    It uses Homebrew's registry path `ghcr.io/littleware/spacesuit/spacesuit`.
 3. The metadata PR carries the reviewed formula and both bottle hashes.

@@ -105,6 +105,29 @@ class Bottles(unittest.TestCase):
             with self.assertRaises(ValueError):
                 bottles.verify_metadata(rendered, bad)
 
+    def test_dispatch_waits_for_github_to_finish_initializing_the_run(self):
+        run = dict(path=".github/workflows/tests.yml", event="workflow_dispatch", display_title="Homebrew source",
+                   head_sha=HEAD, status="completed", conclusion="success", run_attempt=1)
+        jobs = [{"name": name, "conclusion": "success"} for name in bottles.NATIVE]
+        responses = [{"workflow_run_id": 27}, dict(run, status="queued", display_title="", conclusion=None),
+                     dict(run, status="in_progress", conclusion=None), run, {"jobs": jobs}]
+        with patch.object(bottles, "api", side_effect=responses) as api, \
+                patch.object(bottles, "branch_head", return_value=HEAD), patch.object(bottles.time, "sleep") as sleep:
+            self.assertEqual(bottles.test_bottles("release/source", HEAD, "source"), 27)
+            self.assertEqual(sleep.call_count, 2)
+            self.assertEqual([call.args[0] for call in api.call_args_list[1:]],
+                             ["actions/runs/27"] * 3 + ["actions/runs/27/attempts/1/jobs?per_page=100"])
+
+    def test_completed_run_requires_exact_dispatch_identity_before_reading_jobs(self):
+        run = dict(path=".github/workflows/tests.yml", event="workflow_dispatch", display_title="Homebrew source",
+                   head_sha=HEAD, status="completed", conclusion="success", run_attempt=1)
+        for change in (dict(path="other.yml"), dict(event="push"), dict(display_title=""),
+                       dict(display_title="Homebrew public"), dict(head_sha=BASE), dict(run_attempt=2)):
+            with self.subTest(change=change), patch.object(bottles, "api", return_value=run | change) as api:
+                with self.assertRaisesRegex(ValueError, "Wrong Homebrew"):
+                    bottles.verify_run(27, "source", HEAD)
+                api.assert_called_once_with("actions/runs/27")
+
     def test_exact_native_dispatch_rejects_substitution_and_skipped_job(self):
         run = dict(path=".github/workflows/tests.yml", event="workflow_dispatch", display_title="Homebrew public",
                    head_sha=HEAD, status="completed", conclusion="success", run_attempt=1)
