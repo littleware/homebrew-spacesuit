@@ -78,12 +78,13 @@ def proposal(branch, title, changes):
 
 def verify_run(number, mode, head):
     run = api(f"actions/runs/{number}")
+    # GitHub can return the dispatched ID before it has resolved the run title.
+    if run["status"] != "completed":
+        return False
     if (run["path"] != ".github/workflows/tests.yml" or run["head_sha"] != head
             or run["event"] != "workflow_dispatch" or run["display_title"] != "Homebrew " + mode
             or run["run_attempt"] != 1):
         raise ValueError("Wrong Homebrew build, revision or attempt")
-    if run["status"] != "completed":
-        return False
     jobs = api(f"actions/runs/{number}/attempts/1/jobs?per_page=100")["jobs"]
     native = [j for j in jobs if j["name"] in NATIVE]
     if (run["conclusion"] != "success" or len(native) != 2 or {j["name"] for j in native} != NATIVE
