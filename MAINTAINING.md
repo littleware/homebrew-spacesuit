@@ -1,11 +1,11 @@
 # Updating the Spacesuit formula
 
-Ask the [Spacesuit release skill](https://github.com/littleware/spacesuit/blob/main/.agents/skills/spacesuit-release/SKILL.md)
+Ask the [Spacesuit release skill](https://github.com/spacesuitdev/spacesuit/blob/main/.agents/skills/spacesuit-release/SKILL.md)
 to prepare the next release, or start **Release Spacesuit** on source main.
 The source prepares the version, notes and signed draft. No tap input is needed.
 Its one publication approval covers the tap. The source sends the exact
 approved source revision, package version, checksum-list digest and tap
-main revision. See [release setup](https://github.com/littleware/spacesuit/blob/main/release/signing.md)
+main revision. See [release setup](https://github.com/spacesuitdev/spacesuit/blob/main/release/signing.md)
 for the GitHub App, Actions permissions and `SPACESUIT_RELEASE_BOT`.
 Keep that variable name in [the tap's actionlint configuration](.github/actionlint.yaml)
 so Homebrew checks the workflows against this repository's variables.
@@ -22,7 +22,7 @@ for signed commits, PRs, uploads and the squash merge.
    completes, then checks the workflow, revision, event, mode, attempt and
    results of both native jobs. It downloads both artifacts by dispatched
    run ID and verifies their provenance against the exact formula commit.
-   It uses Homebrew's registry path `ghcr.io/littleware/spacesuit/spacesuit`.
+   It uses Homebrew's registry path `ghcr.io/spacesuitdev/spacesuit/spacesuit`.
 3. The metadata PR carries the reviewed formula, Homebrew's
    `manifest_sha256` for the registry index and both bottle hashes.
    **Homebrew public** must install, test, reinstall and remove both bottles

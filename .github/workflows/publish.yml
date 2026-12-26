@@ -46,7 +46,7 @@ jobs:
     steps:
       - name: Require an approved dispatch from the Spacesuit app on the frozen public tap
         if: >-
-          github.repository != 'littleware/homebrew-spacesuit' || github.event.repository.private ||
+          github.repository != 'spacesuitdev/homebrew-spacesuit' || github.event.repository.private ||
           github.ref != 'refs/heads/main' || github.sha != inputs.tap_revision ||
           github.run_attempt != 1 || github.actor != vars.SPACESUIT_RELEASE_BOT
         run: exit 1

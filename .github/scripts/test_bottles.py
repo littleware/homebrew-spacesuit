@@ -47,7 +47,7 @@ class Bottles(unittest.TestCase):
         Path("README.md").write_bytes((Path(__file__).parents[2] / "README.md").read_bytes())
 
     def download(self, url, timeout):
-        self.assertTrue(url.startswith(f"https://github.com/littleware/spacesuit/releases/download/v{VERSION}/"))
+        self.assertTrue(url.startswith(f"https://github.com/spacesuitdev/spacesuit/releases/download/v{VERSION}/"))
         return io.BytesIO(self.data[url.rsplit("/", 1)[1]])
 
     def render(self):
