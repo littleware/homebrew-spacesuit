@@ -1,10 +1,9 @@
 # Spacesuit for Homebrew
 
 This tap contains the tools for distributing the [Spacesuit CLI](https://github.com/spacesuitdev/spacesuit)
-on Apple Silicon and Intel Macs. The first release is pending. No installable
-formula or bottles are available yet.
+on Apple Silicon and Intel Macs.
 
-## After the first release
+## Install
 
 ```sh
 brew tap spacesuitdev/spacesuit
