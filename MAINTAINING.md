@@ -23,7 +23,8 @@ for signed commits, PRs, uploads and the squash merge.
    results of both native jobs. It downloads both artifacts by dispatched
    run ID and verifies their provenance against the exact formula commit.
    It uses Homebrew's registry path `ghcr.io/littleware/spacesuit/spacesuit`.
-3. The metadata PR carries the reviewed formula and both bottle hashes.
+3. The metadata PR carries the reviewed formula, Homebrew's
+   `manifest_sha256` for the registry index and both bottle hashes.
    **Homebrew public** must install, test, reinstall and remove both bottles
    anonymously and verify provenance. Only then does the tap squash-merge
    that head. It checks the merge signature, parent and complete tree against
@@ -54,6 +55,16 @@ rm "$output"
 
 Local prechecks use `--local-payload` and a disposable Homebrew prefix.
 A formula containing a local file URL must never be committed or published.
+
+## Build dependencies
+
+The pinned Homebrew core bottles for both Macs have provenance on GitHub
+that predates the embedded attestations used by newer Homebrew releases.
+The source jobs use Homebrew 7.0.21 with attestation verification enabled
+to install the build dependencies. They restore the runner's Homebrew
+before building Spacesuit. Uploads and public installs use the runner's
+Homebrew throughout. When refreshing core, check both architectures for
+embedded provenance before removing the verifier pin.
 
 ## Rust library notices
 

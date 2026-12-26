@@ -133,11 +133,13 @@ def verify_metadata(rendered, bottled):
     block = re.search(r"^  bottle do\n((?:    [^\n]*\n)+)  end\n\n", bottled, re.M)
     if not block or bottled[:block.start()] + bottled[block.end():] != rendered:
         raise ValueError("Unexpected formula changes outside the bottle block")
-    root, *lines = block[1].splitlines()
+    lines = block[1].splitlines()
+    if (len(lines) != 4 or lines[0] != f'    root_url "{BOTTLE_ROOT}"'
+            or not re.fullmatch(r'    manifest_sha256 "[a-f0-9]{64}"', lines[1])):
+        raise ValueError("Expected Homebrew's registry, index digest and two bottle hashes")
     matches = [re.fullmatch(r'    sha256 +(?:cellar: :any(?:_skip_relocation)?, +)?'
-                            r'(arm64_sequoia|sequoia): +"[a-f0-9]{64}"', line) for line in lines]
-    if (root != f'    root_url "{BOTTLE_ROOT}"' or len(matches) != 2 or not all(matches)
-            or {match[1] for match in matches} != {"arm64_sequoia", "sequoia"}):
+                            r'(arm64_sequoia|sequoia): +"[a-f0-9]{64}"', line) for line in lines[2:]]
+    if not all(matches) or {match[1] for match in matches} != {"arm64_sequoia", "sequoia"}:
         raise ValueError("Bottle metadata must describe both builds of the exact source formula")
 
 
