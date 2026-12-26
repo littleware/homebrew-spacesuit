@@ -11,10 +11,10 @@ import tempfile
 import time
 from urllib.request import urlopen
 
-TAP = "littleware/homebrew-spacesuit"
-SOURCE = "littleware/spacesuit"
+TAP = "spacesuitdev/homebrew-spacesuit"
+SOURCE = "spacesuitdev/spacesuit"
 FORMULA = "Formula/spacesuit.rb"
-BOTTLE_ROOT = "https://ghcr.io/v2/littleware/spacesuit"
+BOTTLE_ROOT = "https://ghcr.io/v2/spacesuitdev/spacesuit"
 NATIVE = {"test-bot (macos-15)", "test-bot (macos-15-intel)"}
 
 
@@ -65,7 +65,7 @@ def proposal(branch, title, changes):
             or {f["filename"] for f in info["files"]} != set(changes)
             or any(contents(head, path) != data for path, data in changes.items())):
         raise ValueError("Refusing a different proposal or unexpected files")
-    pulls = api("pulls?state=open&base=main&head=littleware:" + branch)
+    pulls = api(f"pulls?state=open&base=main&head={TAP.split('/')[0]}:{branch}")
     if not pulls:
         pulls = [api("pulls", {"head": branch, "base": "main", "title": title,
                                "body": "Automated release from the approved Spacesuit prerelease."})]

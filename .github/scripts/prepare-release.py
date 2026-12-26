@@ -47,7 +47,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bundle", type=Path, required=True)
     parser.add_argument("--checksums-sha256", required=True)
-    parser.add_argument("--repository", default="littleware/spacesuit")
+    parser.add_argument("--repository", default="spacesuitdev/spacesuit")
     parser.add_argument("--local-payload", action="store_true",
                         help="Render a temporary Mac precheck formula using the checked local payload; never publish this formula")
     args = parser.parse_args()
