@@ -90,14 +90,27 @@ jobs:
           # Fixed upstream dependency set approved for both native builds.
           # Newer Rust lacks an Intel bottle; never compile the compiler in CI.
           export HOMEBREW_NO_INSTALL_FROM_API=1 HOMEBREW_NO_AUTO_UPDATE=1
-          core="$(brew --repository)/Library/Taps/homebrew/homebrew-core"
+          brew_repo="$(brew --repository)"
+          core="$brew_repo/Library/Taps/homebrew/homebrew-core"
           if [[ ! -d "$core/.git" ]]; then
             git init "$core"
             git -C "$core" remote add origin https://github.com/Homebrew/homebrew-core.git
           fi
           git -C "$core" fetch --depth=1 origin f12daddaa72b27c7c2e239093de71304d9805666
           git -C "$core" checkout --detach FETCH_HEAD
-          brew install --force-bottle rust cargo-about python@3.13
+          # This core snapshot predates provenance embedded in bottle manifests.
+          # Use Homebrew 7.0.21's GitHub verifier only for these dependencies.
+          runner_brew="$(git -C "$brew_repo" rev-parse HEAD)"
+          (
+            dependency_brew=013bf00d550d9645bbbb3bc62071157d5069ec9f
+            git -C "$brew_repo" fetch --no-tags --depth=1 origin "$dependency_brew"
+            trap 'git -C "$brew_repo" checkout --quiet --detach "$runner_brew"' EXIT
+            git -C "$brew_repo" checkout --quiet --detach "$dependency_brew"
+            export HOMEBREW_VERIFY_ATTESTATIONS=1
+            brew ruby -e 'abort "Bottle verification is disabled" unless Homebrew::EnvConfig.verify_attestations?'
+            brew install --force-bottle rust cargo-about python@3.13
+          )
+          test "$(git -C "$brew_repo" rev-parse HEAD)" = "$runner_brew"
           brew ruby .github/scripts/test_formula_relocation.rb
           brew install --build-bottle "$formula"
           brew audit --strict spacesuit

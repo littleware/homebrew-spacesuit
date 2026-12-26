@@ -17,10 +17,12 @@ REVISION = "a" * 40
 BASE = "b" * 40
 HEAD = "c" * 40
 VERSION = "0.1.0"
+INDEX_SHA = "1" * 64
 
 
 def metadata(rendered):
     block = (f'  bottle do\n    root_url "{bottles.BOTTLE_ROOT}"\n'
+             f'    manifest_sha256 "{INDEX_SHA}"\n'
              f'    sha256 cellar: :any_skip_relocation, arm64_sequoia: "{"e"*64}"\n'
              f'    sha256 cellar: :any_skip_relocation, sequoia:       "{"f"*64}"\n  end\n\n')
     return rendered.replace("  depends_on", block + "  depends_on", 1)
@@ -104,6 +106,15 @@ class Bottles(unittest.TestCase):
                     good.replace("e" * 64, "e" * 63)):
             with self.assertRaises(ValueError):
                 bottles.verify_metadata(rendered, bad)
+
+    def test_require_exactly_one_valid_index_digest_before_the_two_bottle_hashes(self):
+        rendered = self.render()
+        good = metadata(rendered)
+        pin = f'    manifest_sha256 "{INDEX_SHA}"\n'
+        for replacement in ("", pin * 2, pin.replace(INDEX_SHA, INDEX_SHA[:-1]),
+                            pin.replace(INDEX_SHA, "g" * 64), pin.replace("manifest_sha256", "sha256")):
+            with self.subTest(replacement=replacement), self.assertRaises(ValueError):
+                bottles.verify_metadata(rendered, good.replace(pin, replacement))
 
     def test_dispatch_waits_for_github_to_finish_initializing_the_run(self):
         run = dict(path=".github/workflows/tests.yml", event="workflow_dispatch", display_title="Homebrew source",
