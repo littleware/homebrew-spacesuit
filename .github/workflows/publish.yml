@@ -51,7 +51,7 @@ jobs:
           github.run_attempt != 1 || github.actor != vars.SPACESUIT_RELEASE_BOT
         run: exit 1
       - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@9938643fc0d849caeb9950072e7d54294e160eb2 # 2026.12.14.1
+        uses: Homebrew/actions/setup-homebrew@adc387859055a3361ce97cd8b835d79563269a3f # 2026.12.21.1
         with:
           token: ${{ github.token }}
       - name: Check the tap automation
