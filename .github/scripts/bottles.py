@@ -76,8 +76,27 @@ def proposal(branch, title, changes):
     return pr["number"], head
 
 
+def dispatched_run(number):
+    # GitHub can return a run ID before the run is readable. Never repeat the dispatch.
+    path = f"actions/runs/{number}"
+    for delay in (2, 5, 10):
+        try:
+            return api(path)
+        except subprocess.CalledProcessError as error:
+            try:
+                response = json.loads(error.stdout or b"{}")
+            except ValueError:
+                raise error from None
+            if not isinstance(response, dict) or response.get("status") not in ("404", 404):
+                raise
+            time.sleep(delay)
+    return api(path)
+
+
 def verify_run(number, mode, head):
-    run = api(f"actions/runs/{number}")
+    run = dispatched_run(number)
+    if run["id"] != number:
+        raise ValueError("Wrong Homebrew run ID")
     # GitHub can return the dispatched ID before it has resolved the run title.
     if run["status"] != "completed":
         return False

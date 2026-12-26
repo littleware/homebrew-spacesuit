@@ -33,6 +33,10 @@ for signed commits, PRs, uploads and the squash merge.
 
 ### Recovery and local review
 
+When GitHub returns 404 for a dispatched run, the publisher reads that
+same ID again after delays of 2, 5 and 10 seconds. A fourth 404 or any
+other error stops the check. These retries never dispatch another build.
+
 Inspect the linked runs before resuming from the source workflow. Identical
 source or metadata proposals can be reused. If the matching formula already
 landed, the tap repeats the public checks on main without uploading again.

@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -118,21 +119,45 @@ class Bottles(unittest.TestCase):
 
     def test_dispatch_waits_for_github_to_finish_initializing_the_run(self):
         run = dict(path=".github/workflows/tests.yml", event="workflow_dispatch", display_title="Homebrew source",
-                   head_sha=HEAD, status="completed", conclusion="success", run_attempt=1)
+                   id=27, head_sha=HEAD, status="completed", conclusion="success", run_attempt=1)
         jobs = [{"name": name, "conclusion": "success"} for name in bottles.NATIVE]
-        responses = [{"workflow_run_id": 27}, dict(run, status="queued", display_title="", conclusion=None),
+        missing = subprocess.CalledProcessError(1, "gh", output=b'{"message":"Not Found","status":"404"}')
+        responses = [{"workflow_run_id": 27}, missing, missing,
+                     dict(run, status="queued", display_title="", conclusion=None),
                      dict(run, status="in_progress", conclusion=None), run, {"jobs": jobs}]
         with patch.object(bottles, "api", side_effect=responses) as api, \
                 patch.object(bottles, "branch_head", return_value=HEAD), patch.object(bottles.time, "sleep") as sleep:
             self.assertEqual(bottles.test_bottles("release/source", HEAD, "source"), 27)
-            self.assertEqual(sleep.call_count, 2)
-            self.assertEqual([call.args[0] for call in api.call_args_list[1:]],
-                             ["actions/runs/27"] * 3 + ["actions/runs/27/attempts/1/jobs?per_page=100"])
+            self.assertEqual([call.args[0] for call in sleep.call_args_list], [2, 5, 20, 20])
+            self.assertEqual([call.args[0] for call in api.call_args_list],
+                             ["actions/workflows/tests.yml/dispatches"] + ["actions/runs/27"] * 5
+                             + ["actions/runs/27/attempts/1/jobs?per_page=100"])
+
+    def test_run_lookup_bounds_missing_run_retries_and_propagates_other_errors(self):
+        for output, delays in ((b'{"status":"404"}', [2, 5, 10]), (b'{"status":"403"}', []),
+                               (b'{"status":"500"}', []), (b"connection failed", [])):
+            error = subprocess.CalledProcessError(1, "gh", output=output)
+            with self.subTest(output=output), patch.object(bottles, "api", side_effect=error) as api, \
+                    patch.object(bottles.time, "sleep") as sleep:
+                with self.assertRaises(subprocess.CalledProcessError):
+                    bottles.verify_run(27, "public", HEAD)
+                self.assertEqual([call.args for call in api.call_args_list],
+                                 [("actions/runs/27",)] * (len(delays) + 1))
+                self.assertEqual([call.args[0] for call in sleep.call_args_list], delays)
+
+    def test_failed_dispatch_is_never_repeated(self):
+        error = subprocess.CalledProcessError(1, "gh", output=b'{"status":"404"}')
+        with patch.object(bottles, "api", side_effect=error) as api, \
+                patch.object(bottles, "branch_head", return_value=HEAD):
+            with self.assertRaises(subprocess.CalledProcessError):
+                bottles.test_bottles("main", HEAD, "public")
+            api.assert_called_once_with("actions/workflows/tests.yml/dispatches",
+                                        {"ref": "main", "inputs": {"mode": "public"}})
 
     def test_completed_run_requires_exact_dispatch_identity_before_reading_jobs(self):
         run = dict(path=".github/workflows/tests.yml", event="workflow_dispatch", display_title="Homebrew source",
-                   head_sha=HEAD, status="completed", conclusion="success", run_attempt=1)
-        for change in (dict(path="other.yml"), dict(event="push"), dict(display_title=""),
+                   id=27, head_sha=HEAD, status="completed", conclusion="success", run_attempt=1)
+        for change in (dict(id=28), dict(path="other.yml"), dict(event="push"), dict(display_title=""),
                        dict(display_title="Homebrew public"), dict(head_sha=BASE), dict(run_attempt=2)):
             with self.subTest(change=change), patch.object(bottles, "api", return_value=run | change) as api:
                 with self.assertRaisesRegex(ValueError, "Wrong Homebrew"):
@@ -141,7 +166,7 @@ class Bottles(unittest.TestCase):
 
     def test_exact_native_dispatch_rejects_substitution_and_skipped_job(self):
         run = dict(path=".github/workflows/tests.yml", event="workflow_dispatch", display_title="Homebrew public",
-                   head_sha=HEAD, status="completed", conclusion="success", run_attempt=1)
+                   id=27, head_sha=HEAD, status="completed", conclusion="success", run_attempt=1)
         jobs = [{"name": name, "conclusion": "success"} for name in bottles.NATIVE]
         def api(path, body=None):
             if body:
